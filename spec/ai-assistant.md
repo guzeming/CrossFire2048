@@ -8,7 +8,7 @@ niko 是大厅里的可选中文语音与文字助手。玩家通过麦克风说
 
 *历史 UI 布局验证图：真实助手界面叠加已有大厅截图背景，不是完整大厅端到端截图。图中玩家声纹为青色，助手声纹为金色。来源见 [截图记录](../ReadMeRes/screenshots/README.md)。*
 
-[对话操作](#对话操作) · [安装与启用](#安装与启用) · [处理架构](#处理架构) · [可选组件发布](#可选组件发布集成中) · [代码与资源](#代码与资源) · [当前限制](#当前限制)
+[对话操作](#对话操作) · [文字聊天](#大厅文字聊天) · [安装与启用](#安装与启用) · [处理架构](#处理架构) · [组件发布](#可选组件发布) · [代码与资源](#代码与资源) · [知识工作台](#网页知识工作台) · [当前限制](#当前限制)
 
 ## 对话操作
 
@@ -57,9 +57,9 @@ powershell -ExecutionPolicy Bypass -File GTools/LocalAssistant/setup.ps1
 
 首次安装会下载并校验模型和推理引擎，输出到本机 `LocalAssistant/`；已准备模型后，可用 `setup.ps1 -SkipModels` 只更新运行程序。Unity 工程导入、训练和联机不要求安装助手。
 
-当前工作区的使用流程是：**设置 → AI 助手 → 安装组件 → 开启助手 → 保存 → 返回大厅按 T 说话，或打开聊天的 AI 频道输入文字**。默认关闭；下载成功不会自动启用，关闭开关也不会删除已安装的模型。
+安装好本地组件后，到「设置 → AI 助手」开启并保存。返回大厅后按 **T** 说话，或按 **Enter** 打开「AI · niko」频道输入文字。助手默认关闭，关闭开关会保留已安装的模型。
 
-> 版本状态（2026-10-22）：设置页安装流程、整套组件打包及下载基础设施仍在工作区集成，相关代码未随本次文档提交发布。当前组件发布地址 `baseUrl` 为空，未安装玩家会看到“尚未发布”，不能直接下载。现阶段开发者可使用上述 `setup.ps1` 准备本地依赖；正式发行前需要完成组件发布与客户端构建。
+> 仓库已包含组件安装器、[打包脚本](../GTools/LocalAssistant/package.ps1)和 [1.2.0 组件清单](../Assets/Resources/Config/AssistantPackage.json)。[下载源配置](../Assets/Resources/Config/OptionalContentSource.json)的 `baseUrl` 仍为空，未安装组件时设置页会显示「尚未发布」。开发机可使用上面的 `setup.ps1`，游戏内下载需要先发布组件并配置地址。
 
 ## 游戏资料与当前状态
 
@@ -102,7 +102,7 @@ Unity 采集 16 kHz 麦克风音频，通过子进程标准输入/输出交换 J
 
 助手的加载、监听、思考、说话和错误状态由 `LobbyVoiceAssistant` 管理。关闭设置页与退出大厅有不同作用：前者可以保留后台下载，后者会释放语音对话进程；正在下载的组件由跨场景安装对象单独管理。
 
-## 可选组件发布（集成中）
+## 可选组件发布
 
 ```mermaid
 flowchart LR
@@ -122,21 +122,21 @@ flowchart LR
     Release --> Player
 ```
 
-这套流程把运行程序、llama.cpp、语音识别模型和对话模型封装为一个可选组件。基础游戏只携带清单、下载源配置与下载代码，模型和运行程序不进入 `Assets` 或基础发行包。开发工作区中的打包入口为：
+打包脚本将运行程序、llama.cpp、语音识别模型和对话模型封装为一个可选组件。基础游戏携带清单、下载源配置和安装器。模型与本地运行程序单独分发。
 
 ```powershell
 # 先准备 LocalAssistant/，再生成一个新的发布版本。
 powershell -ExecutionPolicy Bypass -File GTools/LocalAssistant/package.ps1 -Version 1.2.0
 ```
 
-输出位于 `Builds/OptionalContent/ai-voice/<版本>/`，包含 ZIP、`manifest.json` 和发布说明。当前工作区的 1.2.0 增加 niko 文字聊天协议，保留游戏资料与状态协议，约 **1.20 GB 下载量、1.34 GB 安装空间**；首次安装还需临时容纳 ZIP 与解压文件，合计约 **2.54 GB**。具体数值以发布清单为准；下载地址仍未配置，组件尚未在线发布。
+输出位于 `Builds/OptionalContent/ai-voice/<版本>/`，包含 ZIP、`manifest.json` 和发布说明。1.2.0 版增加 niko 文字聊天协议，保留游戏资料与状态协议，约 **1.20 GB 下载量、1.34 GB 安装空间**；首次安装还需临时容纳 ZIP 与解压文件，合计约 **2.54 GB**。具体数值以发布清单为准；下载地址仍未配置，组件尚未在线发布。
 
 下载源使用 `Assets/Resources/Config/OptionalContentSource.json` 的 `baseUrl`；当前留空，不会回退到模型原厂地址。开发用 `setup.ps1` 则从固定上游地址准备依赖。玩家的安装流程校验 ZIP 和逐文件 SHA-256，支持后台限速、暂停、断点续传与重试，成功安装后清理 ZIP 缓存；下载失败不将暂存目录当作可用组件。
 
 | 内容 | 保存与协作规则 |
 | --- | --- |
 | `GTools/LocalAssistant/` | 助手源码、开发安装脚本和打包实现，随源码提交 |
-| `Assets/Resources/Config/AssistantPackage.json`、`OptionalContentSource.json` | 集成中的组件清单与源配置，随对应功能提交和构建 |
+| `Assets/Resources/Config/AssistantPackage.json`、`OptionalContentSource.json` | 组件清单与下载源配置，随客户端源码提交和构建 |
 | 项目根目录 `LocalAssistant/` | 开发机运行时与模型，保留在本机，不提交 Git |
 | `Builds/OptionalContent/` | 待发布组件包，不提交 Git |
 | `Application.persistentDataPath/LocalAssistant/` | 玩家下载缓存与版本化安装目录，不提交 Git |
@@ -151,11 +151,11 @@ powershell -ExecutionPolicy Bypass -File GTools/LocalAssistant/package.ps1 -Vers
 | [LobbyVoiceWaveform.cs](../Assets/Scripts/GClient/Runtime/Features/Lobby/LobbyVoiceWaveform.cs) | 根据实际音频绘制声纹 |
 | [LocalAssistantProcess.cs](../Assets/Scripts/GClient/Runtime/Features/Lobby/LocalAssistantProcess.cs) | 本地子进程、消息管道与异步退出 |
 | [LocalAssistantSettings.cs](../Assets/Scripts/GClient/Runtime/Features/Lobby/LocalAssistantSettings.cs) | 默认关闭的本机开关、保存与变更事件 |
-| [LocalAssistantInstallation.cs](../Assets/Scripts/GClient/Runtime/Features/Lobby/LocalAssistantInstallation.cs) | 查找本地依赖；工作区扩展为跨场景组件安装管理 |
+| [LocalAssistantInstallation.cs](../Assets/Scripts/GClient/Runtime/Features/Lobby/LocalAssistantInstallation.cs) | 查找本地依赖并管理跨场景的组件安装 |
 | [Program.cs](../GTools/LocalAssistant/Program.cs) | 识别、对话模型启动、上下文、流式回复、合成与取消 |
 | [LobbyAssistant.prefab](../Assets/Resources/UI/LobbyAssistant.prefab) | 助手面板、字幕、按钮与声纹的布局资源 |
 
-界面资源可以直接在 Unity 中编辑。重建入口为 `OperationBlacktide/Lobby/Build Offline Voice Assistant`，大厅由 `LobbyPanel` 挂载助手。下载部分的新通用实现位于工作区 `Content/Packages/`，不承担地图或贴图的流式加载。
+界面资源可以直接在 Unity 中编辑。重建入口为 `OperationBlacktide/Lobby/Build Offline Voice Assistant`，大厅由 `LobbyPanel` 挂载助手。[组件下载代码](../Assets/Scripts/GClient/Runtime/Content/Packages)只负责可选组件的分发。
 
 ## 网页知识工作台
 

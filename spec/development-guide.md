@@ -24,6 +24,8 @@ Windows 下直接双击项目根目录的 **`游戏启动面板.bat`**。首次�
 
 若显示“端口已占用”，请先关闭旧的账号或战斗服务，再通过面板开服。面板仅停止 `data/local-server-processes.json` 中身份匹配的托管进程。账号服默认监听 TCP 7777。联机测试场为琥珀集市和测试靶场分别启动一个战斗进程，默认依次监听 UDP 7778、7779。爆破对局由账号服另行分配进程与端口。
 
+首次玩爆破前，还需在「构建与检查」运行「构建爆破战斗服」。「开服并启动游戏」只会在产物缺失时自动构建客户端和普通战斗服。地图或协议有变化时，按[升级说明](../README.md#从旧版本升级)重建各端。
+
 面板源码位于 `GTools/Launcher/`，独立于 Unity 游戏程序集。开发检查可运行构建产物 `Blacktide.Launcher.exe --self-test --root <项目目录>`；`--integration-test` 使用临时数据和随机端口测试真实服务启停，`--render-preview <PNG 路径>` 验证界面并输出两页预览。
 
 进度日志使用 `[进度] <0-100 的整数> <阶段说明>`；Unity 编辑器脚本通过 `LAUNCHER_PROGRESS <百分比> <说明>` 输出，由共享日志读取器映射到当前任务区间。`Tests/Tools/verify-launcher-progress.ps1` 使用独立子进程验证日志转发、区间映射、末行无换行和失败退出，无需启动 Unity。
@@ -32,7 +34,7 @@ Windows 下直接双击项目根目录的 **`游戏启动面板.bat`**。首次�
 
 品牌资源位于 `Assets/UI/Art/Branding/`：主 LOGO `BlacktideLogo.png`（登录页）、横版 `BlacktideHorizontal.png`（大厅顶部）、徽章 `BlacktideEmblem.png`（默认应用图标）。原设计板与生成提示词保存在 `ArtSource/UI/Blacktide/`。大厅背景中的旧标识已同步替换。Unity 产品名为 `Operation Blacktide`，包标识为 `com.operationblacktide.game`；代码、编辑器菜单和服务端工程统一使用 `OperationBlacktide`。工作区根目录保持现有路径。
 
-当前工程已包含账户注册登录、登录与大厅 UI、本地训练场、服务端权威联机测试场及首版爆破模式。三种玩法默认使用[琥珀集市](../GTools/Maps/AmberSouk/README.md)，也可在大厅选择测试靶场。客户端、共享逻辑、公共模拟和战斗服已拆分程序集，配套启动面板、配置工具、实时日志和验证入口。大厅另有可选的离线语音助手。
+当前工程已包含账户注册登录、登录与大厅 UI、本地训练场、服务端权威联机测试场及首版爆破模式。三种玩法默认使用[琥珀集市](../GTools/Maps/AmberSouk/README.md)，也可在大厅选择测试靶场。客户端、共享逻辑、公共模拟和战斗服已拆分程序集，配套启动面板、配置工具、实时日志和验证入口。大厅支持世界、组队、私聊，以及可选的本地文字与语音助手 niko。
 
 ## 项目目录与依赖边界
 
@@ -186,7 +188,7 @@ CoreValidation 不依赖 Unity，覆盖组件生命周期、配置校验、武�
 
 启动器默认 `BotCount=7`，首名真人进入后填入七个人机，按席位组成 4 CT / 4 T；真人继续进入时替换人机，退出时补位，最后一名真人离开后移除全部人机。该测试模式由服务器分配阵营，使用相同的单步枪规则并关闭友军伤害；HUD 显示阵营、真人和人机人数。用 `GTools/start-local-server.bat -BotCount 0` 可关闭人机，或指定 0–7 的数量。战斗服独立运行时通过 `--bots 7` 开启，缺省为 0，保持原有纯真人验证入口。
 
-本次战斗协议版本为 3，需同时更新客户端和战斗服。已有服务先停止，再运行 `GTools/start-local-server.bat -Rebuild -ArenaOnly`；独立客户端还需运行 `GTools/build-battle.ps1 -Target Client -ArenaOnly`。`-ArenaOnly` 仅生成联机测试场，独立于正在开发的爆破点位验证；完整模式构建仍使用原入口。
+联机测试场使用版本 3 的战斗协议。只开发联机测试场时，可用 `-ArenaOnly` 跳过爆破场景组件生成。要同时支持爆破，请按[完整构建步骤](../README.md#命令行构建)构建，省略该参数。
 
 `dotnet run --project Tests/Integration/OperationBlacktide.BattleTests -c Release -- . --bots` 验证构建后的无窗口人机对战，省略 `--bots` 保持原有双客户端回归；支持 `--server <exe>` 和 `--account <dll>` 指定隔离产物。
 
@@ -251,12 +253,13 @@ GTools/LogViewer/bin/Release/net8.0-windows/OperationBlacktide.LogViewer.exe --s
 
 ## 服务端命令行调试窗口
 
-服务端启动后保持一个可输入命令的控制台窗口。
+单独启动账号服时可在控制台输入命令。启动面板和本地服务脚本使用 `--no-console`，请通过面板停止托管服务。
 
-启动示例：
+在项目根目录运行以下命令，可与启动面板共用账号文件。若直接运行 `GTools/run-server.bat` 且未指定 `--accounts`，账号文件默认保存在该程序输出目录下的 `data/` 中。
 
 ```powershell
-dotnet run --project GServer/OperationBlacktide.Server -- --port 7777
+dotnet build GServer/OperationBlacktide.Server -c Release
+dotnet .\GServer\OperationBlacktide.Server\bin\Release\net8.0\OperationBlacktide.Server.dll --port 7777 --accounts .\data\accounts.json
 ```
 
 服务端调试命令（以运行时 `help` 为准）：
@@ -375,32 +378,32 @@ NetworkConnected、NetworkDisconnected
 
 登录成功后由 `GameSceneFlow` 异步加载 `Assets/Scenes/LobbyScene.unity`，再打开 `LobbyPanel`。两个场景已加入 Build Settings，登录场景排在第一位。未登录时直接 Play 大厅场景，会自动返回登录场景。
 
-大厅中央展示所选角色和主武器，拖动中央区域可旋转模型。顶部可切换大厅、装备、生涯页签。右下角选择模式与地图，再点击进入游戏。只勾选一张地图即可固定地图。多选时，训练由客户端随机抽取，联机测试场按账号服签发的入房票据加载，爆破模式按对局清单加载。爆破部署、组队选图和匹配规则见[爆破模式说明](demolition-mode.md)。
+大厅中央展示所选角色和展示武器，拖动中央区域可旋转模型。顶部可切换大厅、选角、装备和生涯页签。右下角选择模式与地图，再点击进入游戏。只勾选一张地图即可固定地图。多选时，训练由客户端随机抽取，联机测试场按账号服签发的入房票据加载，爆破模式按对局清单加载。爆破部署、组队选图和匹配规则见[爆破模式说明](demolition-mode.md)。
 
 | 资源 | 位置 |
 |------|------|
 | 大厅场景 | `Assets/Scenes/LobbyScene.unity` |
-| CT 模型、材质、贴图与预制体 | `Assets/Art/Characters/CT_SAS/` |
-| CT 展示预制体 | `Assets/Art/Characters/CT_SAS/Prefabs/CT_SAS_Lobby.prefab` |
+| 角色、武器与动作 | `Assets/Art/Loadout/` 和 `Assets/Resources/Loadout/EquipmentCatalog.asset` |
+| 大厅初始展示预制体 | `Assets/Art/Characters/CT_SAS/Prefabs/CT_SAS_Lobby.prefab` |
 | 大厅环境材质和后处理 | `Assets/Art/Lobby/` |
 | 大厅 UI 预制体 | `Assets/Resources/UI/Panels/LobbyPanel.prefab` |
 | 页签、模式和按钮逻辑 | `Assets/Scripts/GClient/Runtime/Features/Lobby/LobbyPanel.cs` |
 | 场景角色旋转 | `Assets/Scripts/GClient/Runtime/Features/Lobby/LobbyCharacterPreview.cs` |
 
-角色使用 `ArtSource/CS2Imports/CT_SAS/ctm_sas_m4a1_s.blend` 导出的持枪姿势；完整源模型与动画未改动。大厅资产导出脚本和材质转换说明见 `ArtSource/CS2Imports/CT_SAS/Lobby/README.txt`。
+大厅初始展示为「破浪」和 M4A1-S。玩家配装载入后，`LobbyLoadoutView` 会切换到相应的角色与装备。角色制作与模型导出见[五人组制作说明](../GTools/Agents/README.md)。
 
 现有预制体位于 `Assets/Resources/UI/Panels/`：`LoginPanel`、`LobbyPanel`、`ToastPanel`。可直接在 Unity 中编辑布局，输入框和按钮已绑定。中文字体位于 `Assets/UI/Fonts/`，许可证随字体保存。
 
-登录页使用橙黑战术背景，位于 `Assets/UI/Art/TacticalMenuBackground.png`，生成提示词保存在 `ArtSource/UI/TacticalMenuBackground.prompt.txt`。大厅 UI 为透明叠加层，直接显示场景相机拍摄的 CT 模型，不使用登录页全屏背景。品牌 LOGO 使用透明 PNG Sprite；输入框和按钮为独立 UGUI 控件；切角外观由 `UIAngledGraphic` 绘制，修改预制体即可调整布局。
+登录与加载界面使用[裂彩特勤小队原画](../Assets/Resources/UI/Prism/StrikeTeam.png)。`LoginPanel` 在运行时通过 `UILoadingShade.TeamArt` 加载原画，输入框和按钮使用独立的 UGUI 控件。
 
-大厅的箱子、立柱、线缆、工作灯与地面标记已合入 `Assets/Art/Lobby/Hangar/Textures/HangarBackground_Baked.png`；场景不再放置对应实体道具。CT 仍为实时 3D 模型，`LobbyEnvironment/CharacterShadowGround` 接收角色阴影并与背景使用相同图片。背景制作说明和提示词位于 `ArtSource/Lobby/Hangar/`；重建大厅环境也会使用此方案。
+大厅的[机库原画](../Assets/Art/Lobby/Hangar/Textures/PrismHangar.png)由 `BuildHangarLobby` 同时绑定到机库背景和投影地面。场景相机显示实时角色模型，`CharacterShadowGround` 接收角色阴影。
 
 以下说明现有场景的组成，供后续新增场景参考：
 
-### 1. 启动服务端
+### 1. 启动账号服
 
 ```bat
-GTools\run-server.bat
+GTools\run-server.bat --accounts "%CD%\data\accounts.json"
 ```
 
 ### 2. 场景对象
@@ -459,7 +462,7 @@ Windows 编辑器和 Windows 客户端会在登录成功后记住当前服务器
 - 客户端 `AppConfig` 使用域名连接服务器。
 
 ## 大厅角色与装备
-- 大厅左侧选择 CT / T 与角色（各 5 名）；装备页按手枪、步枪、微冲、重型、装备分类，支持模型预览、确认装备、双阵营装备和设置大厅展示武器。
+- 在选角页切换 CT / T 并选择角色，每方各 5 名。装备页按手枪、步枪、狙击、微冲、重型、装备分类，支持预览、确认装备和选择大厅展示武器。
 - 采用经典 CS:GO 替换槽位：P2000 / USP-S、Five-SeveN / CZ75-Auto、Tec-9 / CZ75-Auto、Desert Eagle / R8、M4A4 / M4A1-S、MP7 / MP5-SD。其余武器保持各阵营的固定槽位；C4 为 T 方任务装备。
 - 10 个角色共用标准化骨架和 26 组 idle / 检视动作；双持贝瑞塔分别挂在左右手，防弹衣、头盔和拆弹器使用独立模型预览。可拖动中央模型旋转。
 - 配置由 `LobbyLoadoutStore` 按账号 ID 存入本机 PlayerPrefs（`OperationBlacktide.Loadout.v1.{userId}`），CT / T 分别保存；首次读取会兼容旧存档键和 Windows 上旧产品 Test 的存档位置；仅预览不修改装备。无效或旧版本配置会回退到有效默认值。
@@ -609,9 +612,9 @@ Unity 菜单 `OperationBlacktide > Training > Build Throwables` 重建资源配�
 URP 的三个画质档均安装 `CharacterVisionRendererFeature`，只作用于绑定角色的训练相机，HUD 与大厅不受影响。
 菜单 `OperationBlacktide > Training > Build Vision` 可重建渲染接入。
 
-### 连射后坐力开发记录
+### 连射后坐力
 
-以下为工作区正在集成的改动说明，相关代码不包含在本次文档提交中；主分支合入并验证后再将其列为已发布能力。
+[WeaponRecoil.cs](../Assets/Scripts/GClient/Runtime/Gameplay/Combat/WeaponRecoil.cs) 负责逐发累加瞄准偏移，并在停火后恢复。
 
 两种视角共用 `WeaponRecoil`：真实开火后逐发上抬，连射后段保留确定性的上下/左右弹道偏移，不会在上限处锁成一点。
 第一人称通过视线后坐力影响下一发弹道，第三人称将同一偏移应用到枪口瞄准，移动/鼠标控制基准保持独立；停火后恢复，切枪、重生和视角切换清零。
