@@ -42,7 +42,7 @@ namespace OperationBlacktide.Client.Features.Training
                 var gun = Player.GetComponent<WeaponController>();
                 hudParticipants.Add(new CombatHudParticipant {
                     Id = LocalHudId, Name = "自己", Team = (int)PlayerTeam, Health = Vitals.Health, MaxHealth = Vitals.MaxHealth,
-                    HasSnapshot = true, Connected = true, Portrait = loadoutCatalog?.Agent(agentId)?.portrait,
+                    HasSnapshot = true, Connected = true, Portrait = BlackGoldTheme.Portrait(loadoutCatalog?.Agent(agentId)),
                     Position = Player.transform.position, Yaw = Player.transform.eulerAngles.y, WorldTransform = Player.transform,
                     Status = gun?.Ammo?.IsReloading == true ? "换弹中" : "存活"
                 });
@@ -51,7 +51,7 @@ namespace OperationBlacktide.Client.Features.Training
                     var target = hudTargets[i]; if (target == null) continue;
                     hudParticipants.Add(new CombatHudParticipant {
                         Id = i + 1, Name = "靶兵 " + (i + 1), Team = (int)target.Team, Health = Mathf.CeilToInt(target.Health), MaxHealth = 100,
-                        HasSnapshot = true, Connected = true, Portrait = loadoutCatalog?.Agent(target.Team == EquipmentTeam.CT ? "ctm_sas" : "tm_phoenix")?.portrait,
+                        HasSnapshot = true, Connected = true, Portrait = BlackGoldTheme.Portrait(loadoutCatalog?.Agent(target.Team == EquipmentTeam.CT ? "ctm_sas" : "tm_phoenix")),
                         Position = target.transform.position, Yaw = target.transform.eulerAngles.y, WorldTransform = target.transform, Status = "训练靶兵"
                     });
                 }
@@ -95,8 +95,15 @@ namespace OperationBlacktide.Client.Features.Training
             Player.FellOutOfWorld += Player.Respawn;
             Player.Initialize(followCamera.GetComponent<Camera>(), spawnPoint.position, spawnPoint.rotation);
             CreateCharacterVisual();
-            TrainingTarget.CreateRange(Player.transform.position, loadoutCatalog, PlayerTeam);
             hudTargets = FindObjectsOfType<TrainingTarget>();
+            // A purpose-built range already contains targets; other maps place practice opponents nearby.
+            if (hudTargets.Length == 0)
+            {
+                TrainingTarget.CreateRange(Player.transform.position, loadoutCatalog, PlayerTeam);
+                hudTargets = FindObjectsOfType<TrainingTarget>();
+            }
+            foreach (var target in hudTargets)
+                target.SetTeam(PlayerTeam == EquipmentTeam.T ? EquipmentTeam.CT : EquipmentTeam.T);
             Array.Sort(hudTargets, (a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
             followCamera.Follow(Player.transform);
             UIManager.Instance.CloseAll(UILayer.Popup);

@@ -73,6 +73,8 @@ static class Program
             Require(!(await unauth.Request<BattleJoinResponse>(MessageType.BattleJoinRequest, new BattleJoinRequest())).Success, "anonymous ticket rejected");
             using var aa = new Account(accountPort); using var ab = new Account(accountPort);
             var ta = await aa.Login("Alice"); var tb = await ab.Login("Bob");
+            Require(ta.MapId == MapCatalog.AmberSouk && tb.MapId == ta.MapId && ta.Port == battlePort && tb.Port == battlePort,
+                "default tickets use the Amber Souk arena on the base port");
             using var a = new Bot(ta); using var b = new Bot(tb);
             Pump(1.3);
             if (testBots)
@@ -81,7 +83,8 @@ static class Program
                 Require(a.States.Values.Count(s => s.IsBot) == 6, "two humans and six server bots");
                 Require(a.States.Values.Count(s => s.Team == BattleTeam.CT) == 4 && a.States.Values.Count(s => s.Team == BattleTeam.T) == 4, "both teams replicated");
                 int shots = a.Shots;
-                Pump(8);
+                // The two spawn courts are 94 metres apart and separated by a bent street.
+                for (int i = 0; i < 90 && !a.States.Values.Any(s => s.IsBot && s.Life > 1); i++) Pump(.5);
                 Require(a.Shots > shots && a.States.Values.Any(s => s.IsBot && s.Life > 1), "built server bots shoot, kill and respawn");
                 b.Dispose(); Pump(1);
                 Require(a.States.Count == 8 && a.States.Values.Count(s => s.IsBot) == 7, "built server replenishes bot after disconnect");
@@ -120,6 +123,11 @@ static class Program
             a.Connection.Send(new[] { malformed }); Pump(.2);
             Require(Math.Abs(a.Self.X - x) < .2 && float.IsFinite(a.Self.X), "NaN input rejected");
 
+            // Use the open north court for the unobstructed shot. UDP join order can swap spawns.
+            ReachGarden(a, behindWall: false);
+            WalkTo(a, .5f, 36);
+            ReachGarden(b, behindWall: false);
+            WalkTo(b, .5f, 43);
             float yaw = MathF.Atan2(b.Self.X - a.Self.X, b.Self.Z - a.Self.Z) * 180 / MathF.PI;
             a.Input = new BattleInput { Yaw = yaw, Buttons = InputButtons.Fire }; Pump(.55);
             a.Input = new BattleInput { Yaw = yaw }; Pump(.2);
@@ -135,15 +143,16 @@ static class Program
             Require(a.Self.Ammo == 30 && a.Self.Reserve < 90 && a.Self.ReloadTicks == 0, "finite reserve reload completion");
             Require(b.Self.Health == 100 && b.Self.Life > life, "server respawn");
 
-            // Walk Bob around the Dust II building corner; its wall must stop Alice's shot.
-            b.Input = new BattleInput { Z = 1 }; Pump(Math.Max(0, (8 - b.Self.Z) / 4.5)); b.Input = default; Pump(.2);
-            b.Input = new BattleInput { X = 1 }; Pump(Math.Max(0, (-2 - b.Self.X) / 4.5)); b.Input = default; Pump(.3);
-            Require(b.Self.X > -3 && b.Self.Z > 7, "opponent walks around Dust II corner");
+            // The garden wall spans X [-1,10], Z [27,32]. Approach its far face via the west gap.
+            ReachGarden(b, behindWall: true);
+            WalkTo(b, .5f, 24);
+            Require(b.Self.X > 0 && b.Self.Z < 25, "opponent reaches the far side of the Amber Souk garden wall");
             yaw = MathF.Atan2(b.Self.X - a.Self.X, b.Self.Z - a.Self.Z) * 180 / MathF.PI;
+            int shotsBeforeWall = a.Shots;
             a.Input = new BattleInput { Yaw = yaw, Buttons = InputButtons.Fire }; Pump(.7); a.Input = default; Pump(.2);
-            Require(b.Self.Health == 100, "static wall blocks server raycast");
-            a.Input = new BattleInput { X = 1 }; Pump(2); a.Input = default; Pump(.2);
-            Require(a.Self.X > -9 && a.Self.X < -7.5f, "Dust II wall blocks authoritative movement");
+            Require(a.Shots > shotsBeforeWall && b.Self.Health == 100, "static wall blocks server raycast");
+            a.Input = new BattleInput { Z = -1 }; Pump(2); a.Input = default; Pump(.2);
+            Require(a.Self.Z > 32.1f && a.Self.Z < 32.6f, "Amber Souk garden wall blocks authoritative movement");
 
             // A presentation exception must not be swallowed as a malformed network packet.
             Action<int, int, float[]> brokenPresentation = (_, _, _) => throw new ArgumentException("presentation-test");
@@ -192,6 +201,40 @@ static class Program
             foreach (Bot bot in Bots.ToArray()) bot.Dispose();
             foreach (Process process in new[] { battle, account }) if (process != null) { if (!process.HasExited) { process.Kill(true); process.WaitForExit(5000); } process.Dispose(); }
         }
+    }
+    private static void ReachGarden(Bot bot, bool behindWall)
+    {
+        if (bot.Self.Z < 0)
+        {
+            WalkTo(bot, 3, -29);
+            WalkTo(bot, -4, -26);
+            WalkTo(bot, -4, -15);
+            WalkTo(bot, 1, 6);
+            WalkTo(bot, 1, 18);
+            WalkTo(bot, -3.5f, 24);
+            if (!behindWall) WalkTo(bot, -3.5f, 36);
+        }
+        else if (behindWall)
+        {
+            WalkTo(bot, -3.5f, 36);
+            WalkTo(bot, -3.5f, 24);
+        }
+    }
+    private static void WalkTo(Bot bot, float x, float z)
+    {
+        var timer = Stopwatch.StartNew();
+        while (timer.Elapsed.TotalSeconds < 8)
+        {
+            float dx = x - bot.Self.X, dz = z - bot.Self.Z;
+            float distance = MathF.Sqrt(dx * dx + dz * dz);
+            if (distance < .4f) break;
+            bot.Input = new BattleInput { X = dx / distance, Z = dz / distance,
+                Buttons = distance > 2 ? InputButtons.Sprint : InputButtons.None };
+            Pump(.05);
+        }
+        bot.Input = default; Pump(.2);
+        Require(Math.Abs(bot.Self.X - x) < .75f && Math.Abs(bot.Self.Z - z) < .75f,
+            $"Amber Souk waypoint ({x}, {z}) reached");
     }
     private static void Pump(double seconds)
     {

@@ -1,3 +1,4 @@
+using OperationBlacktide.Shared.Battle;
 using System;
 using System.IO;
 using OperationBlacktide.Client.Gameplay.UI;
@@ -10,29 +11,34 @@ namespace OperationBlacktide.EditorTools
 {
     public static class BuildCombatRadar
     {
-        public const string LayoutPath = "Assets/Resources/Gameplay/DustIIRadar.asset";
-        const string TexturePath = "Assets/Resources/Gameplay/DustIIRadar.png";
         const int Size = 768;
 
         [MenuItem("OperationBlacktide/Combat/Build tactical radar")]
-        public static void Build()
+        public static void Build() => BuildMap(MapCatalog.Default);
+        public static void BuildMap(string mapId)
         {
+            var definition = MapCatalog.Get(mapId);
+            string layoutPath = "Assets/Resources/" + definition.RadarResource + ".asset";
+            string texturePath = "Assets/Resources/" + definition.RadarResource + ".png";
             var surfaces = UnityEngine.Object.FindObjectsOfType<NavMeshSurface>();
             foreach (var surface in surfaces) surface.RemoveData();
             Texture2D texture = null;
             try
             {
-                var data = AssetDatabase.LoadAssetAtPath<NavMeshData>(BuildBattleNavigation.AssetPath);
-                if (data == null) throw new InvalidOperationException("Bake the Dust II battle navigation first.");
+                var data = AssetDatabase.LoadAssetAtPath<NavMeshData>(definition.ArtPath + "/Navigation/BattleNavMesh.asset");
+                if (data == null) throw new InvalidOperationException("Bake the Map battle navigation first.");
                 if (NavMesh.CalculateTriangulation().vertices.Length != 0)
                     throw new InvalidOperationException("Close scenes containing legacy navigation data before baking the radar.");
                 var instance = NavMesh.AddNavMeshData(data);
                 NavMeshTriangulation geometry;
                 try { geometry = NavMesh.CalculateTriangulation(); }
                 finally { instance.Remove(); }
-                if (geometry.vertices.Length == 0) throw new InvalidOperationException("Dust II radar has no walkable geometry.");
+                if (geometry.vertices.Length == 0) throw new InvalidOperationException("Map radar has no walkable geometry.");
                 var bounds = new Bounds(geometry.vertices[0], Vector3.zero);
                 foreach (var vertex in geometry.vertices) bounds.Encapsulate(vertex);
+                // Allow for navmesh voxel rounding, but reject any second level before it reaches the radar.
+                if (mapId == MapCatalog.AmberSouk && (bounds.min.y < -.15f || bounds.max.y > .15f))
+                    throw new InvalidOperationException("Amber Souk navigation must stay at ground level: " + bounds);
                 float extent = Mathf.Max(bounds.size.x, bounds.size.z) + 6;
                 var world = new Rect(bounds.center.x - extent / 2, bounds.center.z - extent / 2, extent, extent);
                 var floor = new bool[Size * Size];
@@ -63,14 +69,14 @@ namespace OperationBlacktide.EditorTools
                     pixels[n] = edge ? new Color32(134, 153, 161, 255) : floor[n] ? new Color32(s, (byte)(s + 12), (byte)(s + 19), 255) : new Color32(14, 22, 29, 255);
                 }
                 texture = new Texture2D(Size, Size, TextureFormat.RGB24, false); texture.SetPixels32(pixels); texture.Apply();
-                Directory.CreateDirectory(Path.GetDirectoryName(TexturePath)); File.WriteAllBytes(TexturePath, texture.EncodeToPNG());
-                AssetDatabase.ImportAsset(TexturePath, ImportAssetOptions.ForceSynchronousImport);
-                var importer = (TextureImporter)AssetImporter.GetAtPath(TexturePath);
+                Directory.CreateDirectory(Path.GetDirectoryName(texturePath)); File.WriteAllBytes(texturePath, texture.EncodeToPNG());
+                AssetDatabase.ImportAsset(texturePath, ImportAssetOptions.ForceSynchronousImport);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(texturePath);
                 importer.textureType = TextureImporterType.Default; importer.npotScale = TextureImporterNPOTScale.None;
                 importer.mipmapEnabled = false; importer.wrapMode = TextureWrapMode.Clamp; importer.textureCompression = TextureImporterCompression.Uncompressed; importer.SaveAndReimport();
-                var layout = AssetDatabase.LoadAssetAtPath<CombatMapLayout>(LayoutPath);
-                if (layout == null) { layout = ScriptableObject.CreateInstance<CombatMapLayout>(); AssetDatabase.CreateAsset(layout, LayoutPath); }
-                layout.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath); layout.worldBounds = world;
+                var layout = AssetDatabase.LoadAssetAtPath<CombatMapLayout>(layoutPath);
+                if (layout == null) { layout = ScriptableObject.CreateInstance<CombatMapLayout>(); AssetDatabase.CreateAsset(layout, layoutPath); }
+                layout.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath); layout.worldBounds = world;
                 EditorUtility.SetDirty(layout); AssetDatabase.SaveAssets();
                 Debug.Log("COMBAT_RADAR_BUILD_PASS triangles=" + geometry.indices.Length / 3 + " bounds=" + world);
             }

@@ -11,14 +11,15 @@ namespace OperationBlacktide.Shared.Battle
     {
         public string UserId = "", Username = "", Nonce = "";
         public long Expires;
+        public string MapId = MapCatalog.Default;
         public const string Room = "arena-1";
 
-        public static string Issue(byte[] key, string userId, string username)
+        public static string Issue(byte[] key, string userId, string username, string mapId = MapCatalog.Default)
         {
             using var stream = new MemoryStream();
             using (var w = new BinaryWriter(stream, Encoding.UTF8, true))
             {
-                w.Write(1); w.Write(Room); w.Write(userId); w.Write(username);
+                w.Write(2); w.Write(Room); w.Write(MapCatalog.Get(mapId).Id); w.Write(userId); w.Write(username);
                 w.Write(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 30);
                 w.Write(Guid.NewGuid().ToString("N"));
             }
@@ -43,8 +44,8 @@ namespace OperationBlacktide.Shared.Battle
                 for (int i = 0; i < expected.Length; i++) difference |= signature[i] ^ expected[i];
                 if (difference != 0) return false;
                 using var r = new BinaryReader(new MemoryStream(data), Encoding.UTF8);
-                if (r.ReadInt32() != 1 || r.ReadString() != Room) return false;
-                var value = new BattleTicket { UserId = r.ReadString(), Username = r.ReadString(),
+                if (r.ReadInt32() != 2 || r.ReadString() != Room) return false;
+                var value = new BattleTicket { MapId = MapCatalog.Get(r.ReadString()).Id, UserId = r.ReadString(), Username = r.ReadString(),
                     Expires = r.ReadInt64(), Nonce = r.ReadString() };
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (r.BaseStream.Position != data.Length || value.Expires < now || value.Expires > now + 35 ||

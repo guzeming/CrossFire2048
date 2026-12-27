@@ -47,6 +47,7 @@ namespace OperationBlacktide.Client.Features.Demolition
         DemolitionSnapshot snapshot;
         Camera view;
         TopDownCameraController followCamera;
+        CharacterVision vision;
         Transform cameraTarget;
         CombatOverlay combat;
         bool canControl, fireNeedsRelease = true, aimNeedsRelease = true;
@@ -67,16 +68,37 @@ namespace OperationBlacktide.Client.Features.Demolition
         DemolitionBombPresentation bombPresentation;
         DemolitionRules rules;
         BattleState predicted;
-        Text heading,details,objective,scoreboard;
+        Text heading,details,objective;
+        GameObject scoreboard;
+        sealed class ScoreRow
+        {
+            public Text Kills, Deaths, Status, Name, Team;
+            public Image Stripe, Background;
+            public bool TeamA;
+
+            public void ApplyTeam(bool localTeamA)
+            {
+                Color tint=TeamA==localTeamA?DemolitionUI.Blue:DemolitionUI.Accent;
+                Team.color=Stripe.color=tint;
+                tint.a=.085f;
+                Background.color=tint;
+            }
+        }
+        bool? scoreboardTeamA;
+        readonly Dictionary<int,ScoreRow> scoreRows = new Dictionary<int,ScoreRow>();
+        readonly Dictionary<BuyItem,Text> shopStatus = new Dictionary<BuyItem,Text>();
         Text timer, scoreA, scoreB, healthText, armorText, moneyText, ammoText, weaponText, buyBalance;
         Text feedback;
         float feedbackUntil;
-        Image healthBar, weaponIcon;
+        Image healthBar, armorBar, weaponIcon, objectiveFill;
+        HudGlyph medical;
         RectTransform hudSheet;
         CombatTacticalHud tacticalHud;
         readonly List<CombatHudParticipant> hudParticipants = new List<CombatHudParticipant>(10);
         readonly Dictionary<BuyItem,Button> shopButtons=new Dictionary<BuyItem,Button>();
         GameObject menu,buy,bombMarker;
+        Button leave;
+        bool confirmLeave;
         UIRoot uiRoot;
         uint sequence;
         float accumulator,connectedAt,lastSnapshot,endAt=-1;
@@ -108,9 +130,10 @@ namespace OperationBlacktide.Client.Features.Demolition
             view.tag="MainCamera";view.fieldOfView=48;view.nearClipPlane=.08f;view.farClipPlane=300;
             view.transform.rotation=Quaternion.Euler(60,0,0);view.gameObject.AddComponent<AudioListener>();
             followCamera=view.gameObject.AddComponent<TopDownCameraController>();followCamera.ExternalWeaponState=true;followCamera.InputEnabled=false;
+            vision=view.gameObject.AddComponent<CharacterVision>();
             BuildHud();
-            for(int i=0;i<map.Sites.Length;i++)Mark(map.Sites[i],i==0?"A":"B",new Color(1,.5f,.1f),3.5f);
-            bombMarker=Mark(Vector3.zero,"C4",Color.red,.3f);bombMarker.SetActive(false);
+            for(int i=0;i<map.Sites.Length;i++)Mark(map.Sites[i],i==0?"A":"B",BlackGoldTheme.Violet,3.5f);
+            bombMarker=Mark(Vector3.zero,"C4",DemolitionUI.Accent,.3f);bombMarker.SetActive(false);
             connection=new DemolitionConnection();connection.Snapshot+=OnSnapshot;connection.Shot+=OnShot;
             connection.Feedback+=text=>{feedback.text=text;feedbackUntil=Time.unscaledTime+3;feedback.transform.parent.gameObject.SetActive(true);};
             connection.Disconnected+=reason=>{failed=true;canControl=false;RefreshCursor();heading.text="战斗连接断开，可返回大厅重连";menu.SetActive(true);};
@@ -192,8 +215,8 @@ namespace OperationBlacktide.Client.Features.Demolition
                 if(spectate!=null){focus=spectate;observed=focus.State.Motion.Id;}
             }
             if(cameraTarget!=focus.Motor.transform){cameraTarget=focus.Motor.transform;followCamera.Follow(cameraTarget);}
-            tacticalHud.SetObserver(view.GetComponent<CharacterVision>(), focus.State.Motion.Health > 0 && focus.State.Connected);
-            scoreboard.transform.parent.gameObject.SetActive(Input.GetKey(KeyCode.Tab));
+            tacticalHud.SetObserver(vision, focus.State.Motion.Health > 0 && focus.State.Connected);
+            scoreboard.SetActive(Input.GetKey(KeyCode.Tab));
             if((snapshot.Phase==RoundPhase.Finished||snapshot.Phase==RoundPhase.Aborted)&&endAt<0)endAt=Time.unscaledTime+6;
             if(endAt>0&&Time.unscaledTime>=endAt)Return();
         }
@@ -278,6 +301,7 @@ namespace OperationBlacktide.Client.Features.Demolition
                     foreach(var collider in a.Avatar.GetComponentsInChildren<Collider>())collider.enabled=false;
                     a.Weapon.Bind(a.Animation,a.Avatar.EquippedWeapon,state.Weapon.Length>0?state.Weapon:"weapon_pist_glock18",state.Motion.Id==connection.PlayerId);
                     a.Objective.Bind(presentationAssets,a.Avatar.Animator,a.Weapon,state.Motion.Id==connection.PlayerId);
+                    vision.BindNetworkActor(a.Motor.transform,state.Motion.Team);
                 }
                 if(life)a.Objective.StopInteraction();
                 a.State=state;a.Avatar.gameObject.SetActive(state.Motion.Health>0);
@@ -311,25 +335,49 @@ namespace OperationBlacktide.Client.Features.Demolition
             var me=s.Actors.First(a=>a.Motion.Id==connection.PlayerId);
             heading.text=$"第 {s.Round:00} 回合  /  {s.Reason}";
             bool localTeamA = Array.Find(match.Seats, seat => seat.Id == connection.PlayerId)?.Team == 0;
+            if(scoreboardTeamA!=localTeamA)
+            {
+                scoreboardTeamA=localTeamA;
+                foreach(var scoreRow in scoreRows.Values)scoreRow.ApplyTeam(localTeamA);
+            }
             scoreA.text=(localTeamA ? s.ScoreA : s.ScoreB).ToString("00");scoreB.text=(localTeamA ? s.ScoreB : s.ScoreA).ToString("00");
             timer.text=TimeSpan.FromSeconds(Mathf.Max(0,Mathf.CeilToInt(s.Remaining))).ToString(@"mm\:ss");
-            timer.color=s.Bomb==BombPhase.Planted?DemolitionUI.Accent:DemolitionUI.White;
+            timer.color=s.Bomb==BombPhase.Planted||s.Remaining<=10?DemolitionUI.Accent:DemolitionUI.White;
             healthText.text=me.Motion.Health.ToString();armorText.text=me.Armor.ToString();moneyText.text="$ "+me.Money.ToString("N0");
             ammoText.text=me.Motion.ReloadTicks>0?"换弹 "+(me.Motion.ReloadTicks/60f).ToString("0.0")+"s":me.Motion.Ammo+" / "+me.Motion.Reserve;weaponText.text=catalog?.Weapon(me.Weapon)?.displayName??me.Weapon;
             weaponIcon.sprite=catalog?.Weapon(me.Weapon)?.thumbnail;weaponIcon.enabled=weaponIcon.sprite!=null;
-            healthBar.rectTransform.sizeDelta=new Vector2(244*Mathf.Clamp01(me.Motion.Health/100f),3);
-            details.text=me.Motion.Health<=0?"已阵亡 · 等待下回合":"";
+            healthBar.rectTransform.sizeDelta=new Vector2(126*Mathf.Clamp01(me.Motion.Health/100f),4);
+            armorBar.rectTransform.sizeDelta=new Vector2(126*Mathf.Clamp01(me.Armor/100f),4);
+            healthBar.color=medical.color=me.Motion.Health<=25?DemolitionUI.Accent:DemolitionUI.Blue;
+            healthText.color=me.Motion.Health<=25?DemolitionUI.Accent:DemolitionUI.White;
+            ammoText.color=me.Motion.ReloadTicks>0?DemolitionUI.Blue:me.Motion.Ammo==0?DemolitionUI.Accent:DemolitionUI.White;
+            details.text=me.Motion.Health<=0?"已阵亡   [V] 切换观战   [Tab] 战绩":
+                s.Phase==RoundPhase.Freeze?"[B] 购买装备    [Tab] 战绩":
+                me.Motion.Ammo==0&&me.Motion.Reserve>0&&me.Motion.ReloadTicks==0?"[R] 换弹":"";
             buyBalance.text="$ "+me.Money.ToString("N0")+"   /   "+Mathf.CeilToInt(s.Remaining)+"s";
             foreach(var entry in shopButtons)
             {
                 int price=entry.Key==BuyItem.AK47?2700:entry.Key==BuyItem.M4A1?2900:entry.Key==BuyItem.Deagle?700:entry.Key==BuyItem.Armor?650:400;
                 bool side=entry.Key==BuyItem.AK47?me.Motion.Team==BattleTeam.T:entry.Key==BuyItem.M4A1||entry.Key==BuyItem.DefuseKit?me.Motion.Team==BattleTeam.CT:true;
-                entry.Value.interactable=s.Phase==RoundPhase.Freeze&&me.Motion.Health>0&&me.Money>=price&&side&&!(entry.Key==BuyItem.Armor&&me.Armor>=100)&&!(entry.Key==BuyItem.DefuseKit&&me.Kit);
-                entry.Value.GetComponent<CanvasGroup>().alpha=entry.Value.interactable?1:.42f;
+                bool ownedItem=entry.Key==BuyItem.Armor&&me.Armor>=100||entry.Key==BuyItem.DefuseKit&&me.Kit;
+                entry.Value.interactable=s.Phase==RoundPhase.Freeze&&me.Motion.Health>0&&me.Money>=price&&side&&!ownedItem;
+                var state=shopStatus[entry.Key];
+                state.text=!side?"阵营限定":ownedItem?"已装备":me.Money<price?"余额不足":entry.Value.interactable?"购买":"不可用";
+                state.color=entry.Value.interactable||ownedItem?DemolitionUI.Blue:DemolitionUI.Muted;
             }
             objective.text=s.Progress>0?$"{(s.Bomb==BombPhase.Planted?"拆除":"安装")} {Mathf.RoundToInt(s.Progress*100)}%":s.Bomb==BombPhase.Planted?$"炸弹已安装 · {(s.Site==0?"A":"B")} 点":s.Carrier==connection.PlayerId?"携带炸弹":s.Bomb==BombPhase.Dropped?"炸弹已掉落":"";
-            scoreboard.text=string.Join("\n",s.Actors.OrderBy(a=>match.Seats.First(x=>x.Id==a.Motion.Id).Team).Select(a=>
-            {var seat=match.Seats.First(x=>x.Id==a.Motion.Id);return $"{(seat.Team==0?"A":"B")}  {seat.Name} {(seat.IsBot?"[AI]":"")}    {a.Kills}/{a.Deaths}    {(a.Motion.Health>0?"存活":"阵亡")}{(a.Connected?"":" [离线]")}";}));
+            objectiveFill.transform.parent.gameObject.SetActive(s.Progress>0);
+            objectiveFill.rectTransform.sizeDelta=new Vector2(260*Mathf.Clamp01(s.Progress),4);
+            objectiveFill.color=s.Bomb==BombPhase.Planted?DemolitionUI.Blue:DemolitionUI.Accent;
+            foreach(var actor in s.Actors)
+            {
+                if (!scoreRows.TryGetValue(actor.Motion.Id,out var row))continue;
+                row.Name.color=actor.Motion.Id==connection.PlayerId?DemolitionUI.Blue:DemolitionUI.White;
+                row.Kills.text=actor.Kills.ToString();
+                row.Deaths.text=actor.Deaths.ToString();
+                row.Status.text=!actor.Connected?"离线":actor.Motion.Health>0?"存活":"阵亡";
+                row.Status.color=actor.Connected&&actor.Motion.Health>0?DemolitionUI.White:DemolitionUI.Muted;
+            }
             bombMarker.SetActive(s.Bomb==BombPhase.Planted||(s.Bomb==BombPhase.Dropped&&me.Motion.Team==BattleTeam.T));
             bombMarker.transform.position=DemolitionMap.Vector(s.BombPosition)+Vector3.up*.12f;
             RefreshTacticalHud(s, connection.PlayerId);
@@ -349,7 +397,7 @@ namespace OperationBlacktide.Client.Features.Demolition
                 hudParticipants.Add(new CombatHudParticipant {
                     Id = seat.Id, Name = seat.Name, Team = seat.Team + 1, Health = motion.Health, MaxHealth = 100,
                     Connected = actor != null && actor.Connected, HasSnapshot = actor != null, Status = status,
-                    Portrait = catalog?.Agent(motion.Team == BattleTeam.T ? "tm_phoenix" : "ctm_sas")?.portrait,
+                    Portrait = BlackGoldTheme.Portrait(catalog?.Agent(motion.Team == BattleTeam.T ? "tm_phoenix" : "ctm_sas")),
                     Position = new Vector3(motion.X, motion.Y, motion.Z), Yaw = motion.Yaw,
                     WorldTransform = actors.TryGetValue(seat.Id, out var presentation) ? presentation.Motor.transform : null
                 });
@@ -361,7 +409,8 @@ namespace OperationBlacktide.Client.Features.Demolition
         void OnShot(int shooter,int hit,DemolitionPoint from,DemolitionPoint to)
         {
             if(actors.TryGetValue(shooter,out var actor))actor.Weapon.ConfirmShot(DemolitionMap.Vector(from),DemolitionMap.Vector(to));
-            if(shooter==connection.PlayerId&&hit>0)combat.ShowConfirmedHit();
+            if(shooter==connection.PlayerId&&hit>0&&(!actors.TryGetValue(hit,out var target)||!vision.ConcealedByGrass(target.Motor.transform)))
+                combat.ShowConfirmedHit();
         }
         void BuildHud()
         {
@@ -372,46 +421,56 @@ namespace OperationBlacktide.Client.Features.Demolition
             var aimRect=(RectTransform)aimRoot.transform;aimRect.anchorMin=Vector2.zero;aimRect.anchorMax=Vector2.one;aimRect.offsetMin=aimRect.offsetMax=Vector2.zero;
             combat=aimRoot.AddComponent<CombatOverlay>();combat.Initialize(font);
             hudSheet=DemolitionUI.Rect(root.transform,"Combat overlay",0,0,1600,900);DemolitionUI.Center(hudSheet);
-            DemolitionUI.Fade(hudSheet,0,0,1600,150,new Color(0,0,0,.64f),Color.clear,true);
-            DemolitionUI.Fade(hudSheet,0,710,1600,190,Color.clear,new Color(0,0,0,.78f),true);
+            DemolitionUI.Fade(hudSheet,0,0,1600,150,DemolitionUI.Shade(.68f),DemolitionUI.Shade(0),true);
+            DemolitionUI.Fade(hudSheet,0,710,1600,190,DemolitionUI.Shade(0),DemolitionUI.Shade(.85f),true);
             var scorePlate=DemolitionUI.Rect(hudSheet,"Round clock",668,14,264,104);
-            scorePlate.gameObject.AddComponent<UIAngledGraphic>().color=new Color32(12,17,21,224);
+            scorePlate.gameObject.AddComponent<UIAngledGraphic>().color=DemolitionUI.Ink;
             scorePlate.GetComponent<UIAngledGraphic>().raycastTarget=false;
             scoreA=HudLabel(scorePlate,"00",8,16,52,48,30,DemolitionUI.Blue);
-            scoreB=HudLabel(scorePlate,"00",204,16,52,48,30,new Color32(235,131,123,255));
+            scoreB=HudLabel(scorePlate,"00",204,16,52,48,30,DemolitionUI.Accent);
             timer=HudLabel(scorePlate,"00:00",64,12,136,54,34);
             heading=HudLabel(scorePlate,"正在连接",8,70,248,28,14,DemolitionUI.Muted);
-            DemolitionUI.Fill(scorePlate,8,99,52,3,DemolitionUI.Blue);DemolitionUI.Fill(scorePlate,204,99,52,3,new Color32(235,131,123,255));
+            DemolitionUI.Fill(scorePlate,12,99,52,3,DemolitionUI.Blue);DemolitionUI.Fill(scorePlate,200,99,52,3,DemolitionUI.Accent);
             tacticalHud = CombatTacticalHud.Create(hudSheet, font);
             var tacticalMap = FindObjectOfType<DemolitionMap>();
             if (tacticalMap != null) tacticalHud.SetSites(tacticalMap.Sites);
             objective=HudLabel(hudSheet,"",392,160,816,38,20,DemolitionUI.Accent);
-            var health=DemolitionUI.Rect(hudSheet,"Vitals",44,776,280,104);
-            HudLabel(health,"生命",0,0,60,26,15,DemolitionUI.Muted);
-            healthText=HudLabel(health,"100",0,24,138,60,44);
-            HudLabel(health,"护甲",158,0,74,26,15,DemolitionUI.Muted);
-            armorText=HudLabel(health,"0",158,24,96,60,36,DemolitionUI.Blue);
-            healthBar=DemolitionUI.Fill(health,0,91,244,3,DemolitionUI.White);
-            moneyText=HudLabel(hudSheet,"$ 800",48,724,240,44,26,DemolitionUI.Accent);
+            var shadow=objective.gameObject.AddComponent<Shadow>();
+            shadow.effectColor=DemolitionUI.Ink;shadow.effectDistance=new Vector2(1,-2);
+            var progress=DemolitionUI.Fill(hudSheet,670,201,260,4,DemolitionUI.Ink);
+            objectiveFill=DemolitionUI.Fill(progress.transform,0,0,0,4,DemolitionUI.Accent);
+            progress.gameObject.SetActive(false);
+            var health=DemolitionUI.Rect(hudSheet,"Vitals",32,776,326,96);
+            BlackGoldTheme.SurfaceFor(DemolitionUI.Fill(health,0,0,326,96,DemolitionUI.Ink));
+            medical=HudGlyph.Place(health,HudGlyph.Shape.Health,24,30,28,DemolitionUI.Blue);
+            HudGlyph.Place(health,HudGlyph.Shape.Armor,178,30,28,BlackGoldTheme.Violet);
+            healthText=HudLabel(health,"100",55,8,94,66,44);
+            armorText=HudLabel(health,"0",209,8,94,66,38,BlackGoldTheme.Violet);
+            DemolitionUI.Fill(health,23,75,126,4,DemolitionUI.Row);
+            DemolitionUI.Fill(health,177,75,126,4,DemolitionUI.Row);
+            healthBar=DemolitionUI.Fill(health,23,75,126,4,DemolitionUI.Blue);
+            armorBar=DemolitionUI.Fill(health,177,75,0,4,BlackGoldTheme.Violet);
+            moneyText=HudLabel(hudSheet,"$ 800",52,724,240,44,26,DemolitionUI.Blue);
+            moneyText.alignment=TextAnchor.MiddleLeft;
             details=HudLabel(hudSheet,"",372,846,820,30,16,DemolitionUI.Muted);
-            weaponIcon=DemolitionUI.Icon(hudSheet,null,1330,706,224,92);
+            BlackGoldTheme.SurfaceFor(DemolitionUI.Fill(hudSheet,1242,776,326,96,DemolitionUI.Ink));
+            weaponIcon=DemolitionUI.Icon(hudSheet,null,1310,676,240,94);
             weaponIcon.enabled=false; // No white placeholder while waiting for the first equipment snapshot.
-            weaponText=HudLabel(hudSheet,"",1218,804,338,28,17,DemolitionUI.Muted);
-            ammoText=HudLabel(hudSheet,"0 / 0",1286,832,270,58,38);
+            weaponText=HudLabel(hudSheet,"",1262,783,280,28,17,DemolitionUI.Muted);
+            weaponText.alignment=TextAnchor.MiddleRight;
+            HudGlyph.Place(hudSheet,HudGlyph.Shape.Ammo,1267,821,27,DemolitionUI.Muted);
+            ammoText=HudLabel(hudSheet,"0 / 0",1298,805,244,58,36);
+            ammoText.alignment=TextAnchor.MiddleRight;
             // Keep the reticle above informational HUD text/fades and below interactive menus.
             combat.transform.SetParent(hudSheet,false);
-            var board=DemolitionUI.Rect(hudSheet,"Scoreboard",350,155,900,570);
-            board.gameObject.AddComponent<UIAngledGraphic>().color=DemolitionUI.Ink;
-            HudLabel(board,"对局战绩",34,24,832,52,32);
-            DemolitionUI.Fill(board,34,94,832,2,DemolitionUI.Accent);
-            scoreboard=DemolitionUI.Label(board,font,"",44,120,812,420,24);
-            board.gameObject.SetActive(false);
+            BuildScoreboard();
 
             buy=DemolitionUI.Rect(hudSheet,"Buy menu",220,136,1160,644).gameObject;
             buy.AddComponent<UIAngledGraphic>().color=DemolitionUI.Ink;
-            DemolitionUI.Fill(buy.transform,0,0,4,644,DemolitionUI.Accent);
-            DemolitionUI.Label(buy.transform,font,"购买装备",34,22,690,68,42);
-            buyBalance=DemolitionUI.Label(buy.transform,font,"",770,28,344,54,30);buyBalance.alignment=TextAnchor.MiddleRight;buyBalance.color=DemolitionUI.Accent;
+            HudGlyph.Place(buy.transform,HudGlyph.Shape.Advance,34,36,38,DemolitionUI.Accent);
+            DemolitionUI.Label(buy.transform,font,"购买装备",92,22,640,68,42);
+            buyBalance=DemolitionUI.Label(buy.transform,font,"",744,28,380,54,30);buyBalance.alignment=TextAnchor.MiddleRight;buyBalance.color=DemolitionUI.Blue;
+            DemolitionUI.Fill(buy.transform,34,115,880,2,DemolitionUI.Accent);
             DemolitionUI.Button(buy.transform,font,"B  关闭",956,92,168,()=>buy.SetActive(false));
             ShopCard(BuyItem.AK47,"AK-47  $2700","weapon_rif_ak47","进攻方 / 步枪",34,160,350,236);
             ShopCard(BuyItem.M4A1,"M4A1-S  $2900","weapon_rif_m4a1_silencer","防守方 / 步枪",404,160,350,236);
@@ -423,13 +482,17 @@ namespace OperationBlacktide.Client.Features.Demolition
             menu=DemolitionUI.Rect(hudSheet,"Pause menu",64,240,480,420).gameObject;
             menu.AddComponent<UIAngledGraphic>().color=DemolitionUI.Ink;
             BlackGoldTheme.SurfaceFor(menu.GetComponent<Graphic>(),UIGlassEffect.Kind.Rail);
-            DemolitionUI.Fill(menu.transform,24,112,396,1,new Color(1,1,1,.3f));
+            DemolitionUI.Fill(menu.transform,24,112,396,2,DemolitionUI.Accent);
             DemolitionUI.Label(menu.transform,font,"对局菜单",24,28,396,70,34);
-            var resume=DemolitionUI.TextButton(menu.transform,font,"继续游戏",24,140,396,()=>menu.SetActive(false));
+            var resume=DemolitionUI.TextButton(menu.transform,font,"继续游戏",24,140,396,ToggleMenu);
             BlackGoldTheme.Select(resume,true);
             DemolitionUI.TextButton(menu.transform,font,"投降",24,224,396,()=>connection.Surrender());
-            bool confirm=false;Button leave=null;
-            leave=DemolitionUI.TextButton(menu.transform,font,"返回大厅",24,306,396,()=>{if(confirm||snapshot?.Phase==RoundPhase.Finished){Return();return;}confirm=true;leave.GetComponentInChildren<Text>().text="确认离开（3 分钟内可重连）";});
+            leave=DemolitionUI.TextButton(menu.transform,font,"返回大厅",24,306,396,()=>{
+                if(confirmLeave||snapshot?.Phase==RoundPhase.Finished){Return();return;}
+                confirmLeave=true;
+                leave.GetComponentInChildren<Text>().text="确认离开（3 分钟内可重连）";
+                BlackGoldTheme.Select(leave,true);
+            });
             foreach(var label in menu.GetComponentsInChildren<Text>())label.alignment=TextAnchor.MiddleLeft;
             menu.SetActive(false);
             var notice=DemolitionUI.Rect(hudSheet,"Combat notice",460,790,680,46);
@@ -439,6 +502,42 @@ namespace OperationBlacktide.Client.Features.Demolition
             DemolitionUI.Fit(hudSheet,0);
             BlackGoldTheme.Apply(hudSheet.gameObject);
         }
+
+        void BuildScoreboard()
+        {
+            // Seat IDs are stable across rounds. Keep names and columns aligned for mixed CJK/Latin names.
+            var board=DemolitionUI.Rect(hudSheet,"Scoreboard",350,155,900,570);
+            scoreboard=board.gameObject;
+            scoreboard.AddComponent<UIAngledGraphic>().color=DemolitionUI.Ink;
+            BlackGoldTheme.Crest(board,Vector2.up,new Vector2(55,-43),38);
+            var title=HudLabel(board,"对局战绩",92,17,480,52,32);
+            title.alignment=TextAnchor.MiddleLeft;
+            HudLabel(board,"TAB",754,22,112,38,18,DemolitionUI.Muted);
+            HudLabel(board,"队伍",38,76,74,30,16,DemolitionUI.Muted);
+            HudLabel(board,"玩家",134,76,326,30,16,DemolitionUI.Muted).alignment=TextAnchor.MiddleLeft;
+            HudLabel(board,"击杀",484,76,100,30,16,DemolitionUI.Muted);
+            HudLabel(board,"死亡",612,76,100,30,16,DemolitionUI.Muted);
+            HudLabel(board,"状态",754,76,112,30,16,DemolitionUI.Muted);
+            DemolitionUI.Fill(board,34,108,832,2,DemolitionUI.Accent);
+            int i=0;
+            foreach(var seat in match.Seats.OrderBy(s=>s.Team).ThenBy(s=>s.Id))
+            {
+                var row=DemolitionUI.Rect(board,"Seat "+seat.Id,0,120+42*i++,900,38);
+                var backdrop=DemolitionUI.Fill(row,34,0,832,38,Color.clear);
+                var stripe=DemolitionUI.Fill(row,34,0,3,38,Color.clear);
+                var team=HudLabel(row,seat.Team==0?"A":"B",38,0,74,38,18);
+                var name=HudLabel(row,seat.Name+(seat.IsBot?"   [AI]":""),134,0,326,38,19);
+                name.alignment=TextAnchor.MiddleLeft;
+                name.resizeTextForBestFit=true;name.resizeTextMinSize=13;name.resizeTextMaxSize=19;
+                scoreRows.Add(seat.Id,new ScoreRow {
+                    TeamA=seat.Team==0, Team=team, Stripe=stripe, Background=backdrop,
+                    Name=name, Kills=HudLabel(row,"-",484,0,100,38,20),
+                    Deaths=HudLabel(row,"-",612,0,100,38,20),
+                    Status=HudLabel(row,"连接中",754,0,112,38,17)
+                });
+            }
+            scoreboard.SetActive(false);
+        }
         Text HudLabel(Transform parent,string text,float x,float y,float w,float h,int size,Color? color=null)
         {
             var label=DemolitionUI.Label(parent,font,text,x,y,w,h,size);label.alignment=TextAnchor.MiddleCenter;
@@ -447,18 +546,30 @@ namespace OperationBlacktide.Client.Features.Demolition
         void ShopCard(BuyItem item,string title,string id,string description,float x,float y,float width,float height)
         {
             var button=DemolitionUI.Button(buy.transform,font,title,x,y,width,()=>connection.Buy(item),false,height);
-            button.gameObject.AddComponent<CanvasGroup>();
             shopButtons.Add(item,button);var label=button.GetComponentInChildren<Text>();
             label.rectTransform.anchoredPosition=new Vector2(18,-height+64);label.rectTransform.sizeDelta=new Vector2(width-36,48);
             label.alignment=TextAnchor.MiddleLeft;label.fontSize=23;
-            DemolitionUI.Label(button.transform,font,description,18,12,width-36,32,16).color=DemolitionUI.Muted;
-            float imageW=height>200?width-44:132;
-            var icon=DemolitionUI.Icon(button.transform,catalog?.Weapon(id)?.thumbnail,height>200?22:width-166,height>200?44:14,imageW,height>200?114:136);
-            icon.color=new Color(.86f,.9f,.92f,1);
-            DemolitionUI.Fill(button.transform,18,height-8,width-36,2,DemolitionUI.Accent);
+            DemolitionUI.Label(button.transform,font,description,18,12,width-148,32,16).color=DemolitionUI.Muted;
+            var state=HudLabel(button.transform,"",width-136,12,116,32,16);
+            state.alignment=TextAnchor.MiddleRight;
+            shopStatus.Add(item,state);
+            if(item==BuyItem.Armor||item==BuyItem.DefuseKit)
+                HudGlyph.Place(button.transform,item==BuyItem.Armor?HudGlyph.Shape.Armor:HudGlyph.Shape.Kit,
+                    width-130,56,84,item==BuyItem.Armor?BlackGoldTheme.Violet:DemolitionUI.Blue);
+            else
+                DemolitionUI.Icon(button.transform,catalog?.Weapon(id)?.thumbnail,22,44,width-44,114);
+            DemolitionUI.Fill(button.transform,18,height-8,92,3,DemolitionUI.Accent);
         }
 
-        void ToggleMenu(){if(menu!=null){menu.SetActive(!menu.activeSelf);buy.SetActive(false);}}
+        void ToggleMenu()
+        {
+            if(menu==null)return;
+            if(buy.activeSelf){buy.SetActive(false);return;}
+            confirmLeave=false;
+            leave.GetComponentInChildren<Text>(true).text="返回大厅";
+            BlackGoldTheme.Select(leave,false);
+            menu.SetActive(!menu.activeSelf);
+        }
         void Return(){if(returning)return;returning=true;canControl=false;RefreshCursor();connection?.Dispose();GameSceneFlow.Instance?.ReturnToLobby();}
         void OnDestroy()
         {

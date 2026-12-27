@@ -58,7 +58,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.6392157, g: 0.6627451, b: 0.6784314, a: 1}
+  m_Color: {r: 0.67843137, g: 0.74117647, b: 0.82352941, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -177,7 +177,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.03137255, g: 0.039215688, b: 0.050980393, a: 1}
+  m_Color: {r: 0.0627451, g: 0.08235294, b: 0.14509804, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -244,7 +244,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.79607844, b: 0.36862746, a: 1}
+  m_Color: {r: 1, g: 0.39607843, b: 0.30588235, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -319,7 +319,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.93333334, g: 0.92156863, b: 0.88235295, a: 1}
+  m_Color: {r: 1, g: 0.98039216, b: 0.9372549, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -398,7 +398,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.65, b: 0.16, a: 0.1}
+  m_Color: {r: 1, g: 0.39607843, b: 0.30588235, a: 0.1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -473,7 +473,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.9607843, b: 0.78431374, a: 1}
+  m_Color: {r: 1, g: 0.98039216, b: 0.9372549, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -549,7 +549,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.24705882, g: 0.22745098, b: 0.16862746, a: 1}
+  m_Color: {r: 0.09019608, g: 0.13333333, b: 0.22745098, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -624,7 +624,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.039215688, g: 0.047058824, b: 0.05882353, a: 1}
+  m_Color: {r: 0.0627451, g: 0.08235294, b: 0.14509804, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -699,7 +699,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.9607843, b: 0.78431374, a: 1}
+  m_Color: {r: 1, g: 0.98039216, b: 0.9372549, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -774,7 +774,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.9607843, b: 0.78431374, a: 1}
+  m_Color: {r: 1, g: 0.98039216, b: 0.9372549, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -853,8 +853,8 @@ MonoBehaviour:
   layer: 300
   isModal: 0
   background: {fileID: 634986753992821518}
-  lobbyBackground: {fileID: 2800000, guid: 065d3efec25b4ce41a3c0e1c5815e111, type: 3}
-  mapBackground: {fileID: 2800000, guid: cff772a03728ef04b916b52364745641, type: 3}
+  lobbyBackground: {fileID: 2800000, guid: 3dd2ffeb2b54448f970b51549dbe379a, type: 3}
+  mapBackground: {fileID: 2800000, guid: b87a691aedd1368419ad5b50c8a03e94, type: 3}
   destination: {fileID: 8375959723841208096}
   status: {fileID: 4042647118400530070}
   percentage: {fileID: 8488984058152262835}

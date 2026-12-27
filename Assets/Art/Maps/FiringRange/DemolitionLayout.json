@@ -1,0 +1,20 @@
+{
+  "attackSpawns": [
+    { "position": { "x": 0, "y": 0, "z": -24 }, "yaw": 0 },
+    { "position": { "x": -4, "y": 0, "z": -24 }, "yaw": 0 },
+    { "position": { "x": 4, "y": 0, "z": -24 }, "yaw": 0 },
+    { "position": { "x": -8, "y": 0, "z": -24 }, "yaw": 0 },
+    { "position": { "x": 8, "y": 0, "z": -24 }, "yaw": 0 }
+  ],
+  "defendSpawns": [
+    { "position": { "x": 0, "y": 0, "z": 24 }, "yaw": 180 },
+    { "position": { "x": -4, "y": 0, "z": 24 }, "yaw": 180 },
+    { "position": { "x": 4, "y": 0, "z": 24 }, "yaw": 180 },
+    { "position": { "x": -8, "y": 0, "z": 24 }, "yaw": 180 },
+    { "position": { "x": 8, "y": 0, "z": 24 }, "yaw": 180 }
+  ],
+  "sites": [
+    { "x": -22, "y": 0, "z": 16 },
+    { "x": 22, "y": 0, "z": 16 }
+  ]
+}

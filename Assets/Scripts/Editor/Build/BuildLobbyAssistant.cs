@@ -18,9 +18,9 @@ namespace OperationBlacktide.Client.Editor
             var rect = (RectTransform)root.transform;
             rect.anchorMin = rect.anchorMax = new Vector2(.53f, 0); rect.pivot = new Vector2(.5f, 0);
             rect.anchoredPosition = new Vector2(0, 26); rect.sizeDelta = new Vector2(310, 46);
-            var plate = Box("VoiceBackground", root.transform, new Color32(9, 13, 16, 218), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var plate = Box("VoiceBackground", root.transform, new Color32(16, 21, 37, 232), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             plate.raycastTarget = false;
-            Box("TopRule", root.transform, new Color32(255, 203, 94, 115), new Vector2(0, 1), Vector2.one, new Vector2(16, -1), new Vector2(-16, 0));
+            Box("TopRule", root.transform, new Color32(96, 255, 228, 115), new Vector2(0, 1), Vector2.one, new Vector2(16, -1), new Vector2(-16, 0));
             Box("Accent", root.transform, BlackGoldTheme.Gold, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -26), new Vector2(2, -12));
             var status = Label("Status", root.transform, font, "大厅助手", 15, BlackGoldTheme.Text,
                 new Vector2(0, 1), Vector2.one, new Vector2(16, -35), new Vector2(-90, -9));
@@ -31,15 +31,15 @@ namespace OperationBlacktide.Client.Editor
             var buttonImage = Box("Talk", root.transform, new Color(0, 0, 0, 0), Vector2.one, Vector2.one, new Vector2(-83, -38), new Vector2(-10, -7));
             buttonImage.raycastTarget = true;
             var button = buttonImage.gameObject.AddComponent<Button>(); button.targetGraphic = buttonImage;
-            var key = Box("Key", button.transform, new Color32(255, 203, 94, 26), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(2, -11), new Vector2(24, 11));
+            var key = Box("Key", button.transform, new Color32(96, 255, 228, 40), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(2, -11), new Vector2(24, 11));
             Label("T", key.transform, font, "T", 13, BlackGoldTheme.GoldLight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter);
             var action = Label("Action", button.transform, font, "对话", 12, BlackGoldTheme.Muted, Vector2.zero, Vector2.one, new Vector2(31, 0), Vector2.zero);
             var body = new GameObject("Conversation", typeof(RectTransform)); body.transform.SetParent(root.transform, false);
             SetRect((RectTransform)body.transform, Vector2.zero, Vector2.one, new Vector2(16, 10), new Vector2(-16, -45));
             Box("Divider", body.transform, new Color32(255, 255, 255, 20), new Vector2(0, 1), Vector2.one, new Vector2(0, -1), Vector2.zero);
-            Label("PlayerName", body.transform, font, "你", 13, new Color32(130, 215, 221, 255), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -37), new Vector2(36, -9));
+            Label("PlayerName", body.transform, font, "你", 13, BlackGoldTheme.Mint, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -37), new Vector2(36, -9));
             var player = Label("PlayerText", body.transform, font, "", 17, BlackGoldTheme.Text, new Vector2(0, 1), Vector2.one, new Vector2(44, -48), new Vector2(0, -9), TextAnchor.UpperLeft);
-            Label("AssistantName", body.transform, font, "小潮", 13, BlackGoldTheme.Gold, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -85), new Vector2(36, -57));
+            Label("AssistantName", body.transform, font, "niko", 13, BlackGoldTheme.Gold, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -85), new Vector2(36, -57));
             var reply = Label("AssistantText", body.transform, font, "", 17, BlackGoldTheme.GoldLight, Vector2.zero, Vector2.one, new Vector2(44, 0), new Vector2(0, -57), TextAnchor.UpperLeft);
             reply.resizeTextForBestFit = true; reply.resizeTextMinSize = 14; reply.resizeTextMaxSize = 17;
             body.SetActive(false);

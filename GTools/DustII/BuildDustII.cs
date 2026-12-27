@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using OperationBlacktide.Maps;
+using OperationBlacktide.EditorTools;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -134,9 +135,9 @@ public static class BuildDustII
             if (renderer.sharedMaterials.Any(m => m == null || m.shader.name != "Universal Render Pipeline/Lit"))
                 throw new InvalidOperationException("Missing URP material on " + renderer.name);
             renderer.shadowCastingMode = ShadowCastingMode.On;
-            // Opaque geometry supplies basic collision. Alpha overlays and foliage are visual only.
+            // Material semantics distinguish printed crate faces / structural cutouts from decals.
             bool solid = renderer.sharedMaterials.Any(m => lookup.TryGetValue(m.name, out var info) &&
-                info.alphaMode == "OPAQUE" && !info.sourceMaterial.Contains("foliage") && !info.sourceMaterial.Contains("overlay") && !info.sourceMaterial.Contains("decal"));
+                DustIIGeometry.IsSolidMaterial(info.alphaMode, info.sourceMaterial));
             // Two source fragments have only a zero-area triangle: keep their render data,
             // but there is no surface from which PhysX can construct a collision shape.
             if (solid && !nonCollidable.Contains(renderer.name))
@@ -147,6 +148,7 @@ public static class BuildDustII
                 colliderCount++;
             }
         }
+        DustIIGeometry.Apply(root);
         Physics.SyncTransforms();
         int rayHits = 0;
         for (int x = 1; x < 16; x++) for (int z = 1; z < 16; z++)

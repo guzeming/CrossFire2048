@@ -1,4 +1,5 @@
 using OperationBlacktide.Client.Content;
+using OperationBlacktide.Client.Gameplay.Cameras;
 using OperationBlacktide.Client.Gameplay.Characters;
 using OperationBlacktide.Shared.Combat;
 using System;
@@ -158,6 +159,7 @@ namespace OperationBlacktide.Client.Gameplay.Combat
 
         public void PrepareEquipmentChange()
         {
+            ResetRecoil();
             Melee?.Cancel();
             Throwables?.ReleaseEquipment();
             CancelAim();
@@ -170,6 +172,7 @@ namespace OperationBlacktide.Client.Gameplay.Combat
 
         public void ResetEquipment()
         {
+            ResetRecoil();
             GetComponent<WeaponDrawAudio>()?.Stop();
             effects?.StopImpactAudio();
             Melee?.Cancel();
@@ -259,16 +262,21 @@ namespace OperationBlacktide.Client.Gameplay.Combat
                     TargetHit?.Invoke(target, dealt, end);
                 }
                 // Only the first pellet produces the muzzle flash, casing and firing sound.
-                effects.Play(shot, i == 0);
+                effects.Play(shot, i == 0, LastShotOffhand);
             }
             ShotsFired++;
             LastShotTime = Time.time;
+            // Aim punch belongs to the actual cartridge, independent of animation subscriptions.
+            // Apply after tracing so the next shot uses the kicked aim, once per cartridge (not pellet).
+            if (character.ViewCamera != null)
+                character.ViewCamera.GetComponent<TopDownCameraController>()?.ApplyWeaponRecoil(character, definition);
             NotifyAttack(LastShotOffhand);
             ShotFired?.Invoke(LastShot);
         }
 
         private void OnDisable()
         {
+            ResetRecoil();
             GetComponent<WeaponDrawAudio>()?.Stop();
             effects?.StopImpactAudio();
             Melee?.Cancel();
@@ -278,6 +286,11 @@ namespace OperationBlacktide.Client.Gameplay.Combat
             presentation?.ResetPresentation();
             upperBodyAim?.RestorePose();
             aimLaser?.Hide();
+        }
+        private void ResetRecoil()
+        {
+            if (character != null && character.ViewCamera != null)
+                character.ViewCamera.GetComponent<TopDownCameraController>()?.ResetWeaponRecoil(character);
         }
         private void OnDestroy() { if (ownsEquipment) equipment.Dispose(); }
         public void NotifyThrowableHit(Damageable target, float damage, Vector3 position) => TargetHit?.Invoke(target, damage, position);

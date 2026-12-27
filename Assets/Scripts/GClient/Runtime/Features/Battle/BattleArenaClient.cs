@@ -51,6 +51,7 @@ namespace OperationBlacktide.Client.Features.Battle
         private float accumulator, snapshotAt, connectAt;
         private InputButtons edges;
         private bool failed;
+        private string arenaName;
         private string message = "正在连接战斗服…";
         public bool Ready => connection?.Ready == true && actors.ContainsKey(connection.PlayerId);
         public BattleState LocalState => predicted;
@@ -75,6 +76,7 @@ namespace OperationBlacktide.Client.Features.Battle
             uiRoot = UIRoot.Instance;
             if (uiRoot != null) uiRoot.UnhandledBackRequested += ReturnToLobby;
             var map = ArenaMap.Initialize();
+            arenaName = MapCatalog.Get(map.MapId).Name;
             cameraView = new GameObject("Battle Camera").AddComponent<Camera>();
             cameraView.tag = "MainCamera"; cameraView.fieldOfView = 48;
             cameraView.nearClipPlane = .08f; cameraView.farClipPlane = 300;
@@ -96,7 +98,7 @@ namespace OperationBlacktide.Client.Features.Battle
         }
         public void Connect(BattleJoinResponse ticket)
         {
-            connection?.Dispose(); connection = new BattleConnection(); connectAt = Time.unscaledTime; failed = false;
+            connection?.Dispose(); connection = new BattleConnection(ticket.MapId); connectAt = Time.unscaledTime; failed = false;
             connection.Snapshot += OnSnapshot;
             connection.Shot += OnShot;
             connection.Disconnected += reason =>
@@ -133,7 +135,7 @@ namespace OperationBlacktide.Client.Features.Battle
                 Vector3 focus = actor.Motor.transform.position;
                 cameraView.transform.position = Vector3.Lerp(cameraView.transform.position, focus + Vector3.up + CameraOffset, 1 - Mathf.Exp(-12 * Time.unscaledDeltaTime));
                 var state = actor.State;
-                message = "沙 2 · 联机测试场  /  真人 " + (actors.Count - BotCount) + " · 人机 " + BotCount + "  /  " + state.Team + "  /  " + connection.Ping + " ms\n" +
+                message = arenaName + " · 联机测试场  /  真人 " + (actors.Count - BotCount) + " · 人机 " + BotCount + "  /  " + state.Team + "  /  " + connection.Ping + " ms\n" +
                     "生命 " + state.Health + "     M4  " + state.Ammo + " / " + state.Reserve +
                     (state.Health <= 0 ? "    等待重生" : state.ReloadTicks > 0 ? "    换弹中" : "");
             }
@@ -192,14 +194,19 @@ namespace OperationBlacktide.Client.Features.Battle
                     actor.Samples.Add((tick, state)); if (actor.Samples.Count > 16) actor.Samples.RemoveAt(0);
                 }
             }
-            foreach (int id in actors.Keys.Where(id => !present.Contains(id)).ToArray()) { Destroy(actors[id].Motor.gameObject); actors.Remove(id); }
+            foreach (int id in actors.Keys.Where(id => !present.Contains(id)).ToArray())
+            {
+                vision.RemoveNetworkActor(actors[id].Motor.transform);
+                Destroy(actors[id].Motor.gameObject);
+                actors.Remove(id);
+            }
             hudParticipants.Clear();
             foreach (var state in states)
                 hudParticipants.Add(new CombatHudParticipant {
                     Id = state.Id, Name = (state.IsBot ? "AI " : "玩家 ") + state.Id, Team = (int)state.Team,
                     Health = state.Health, MaxHealth = 100, HasSnapshot = true, Connected = true,
                     Status = state.ReloadTicks > 0 ? "换弹中" : "存活",
-                    Portrait = hudCatalog?.Agent(state.Team == BattleTeam.T ? "tm_phoenix" : "ctm_sas")?.portrait,
+                    Portrait = BlackGoldTheme.Portrait(hudCatalog?.Agent(state.Team == BattleTeam.T ? "tm_phoenix" : "ctm_sas")),
                     Position = new Vector3(state.X, state.Y, state.Z), Yaw = state.Yaw, WorldTransform = actors[state.Id].Motor.transform
                 });
             tacticalHud.Present(hudParticipants, connection.PlayerId);
@@ -216,6 +223,7 @@ namespace OperationBlacktide.Client.Features.Battle
             appearance.Show(catalog, state.Team == BattleTeam.T ? "tm_phoenix" : "ctm_sas", "weapon_rif_m4a1_silencer");
             if (appearance.Animator != null) actor.Motor.gameObject.AddComponent<CharacterAnimator>().Initialize(actor.AnimationMotor, appearance.Animator);
             foreach (Collider collider in actor.Visual.GetComponentsInChildren<Collider>()) collider.enabled = false;
+            vision.BindNetworkActor(actor.Motor.transform, state.Team);
             if (state.Id == connection.PlayerId)
             {
                 cutaway.Follow(actor.Motor.transform);
@@ -248,7 +256,8 @@ namespace OperationBlacktide.Client.Features.Battle
             var go = new GameObject("Server confirmed shot"); var line = go.AddComponent<LineRenderer>();
             line.positionCount = 2; line.SetPositions(new[] { new Vector3(points[0], points[1], points[2]), new Vector3(points[3], points[4], points[5]) });
             line.startWidth = .035f; line.endWidth = .012f;
-            line.sharedMaterial = hit != 0 ? hitMaterial : missMaterial;
+            bool visibleHit = hit != 0 && (!actors.TryGetValue(hit, out var target) || !vision.ConcealedByGrass(target.Motor.transform));
+            line.sharedMaterial = visibleHit ? hitMaterial : missMaterial;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; line.receiveShadows = false;
             Destroy(go, .08f);
         }
@@ -268,7 +277,7 @@ namespace OperationBlacktide.Client.Features.Battle
             var go = new GameObject(name, typeof(RectTransform), typeof(Text), typeof(Shadow)); go.transform.SetParent(parent, false);
             var rect = go.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1); rect.anchoredPosition = position; rect.sizeDelta = size;
             var label = go.GetComponent<Text>(); label.font = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize = fontSize; label.color = Color.white; label.raycastTarget = false; return label;
+            label.fontSize = fontSize; label.color = BlackGoldTheme.Text; label.fontStyle = FontStyle.Bold; label.raycastTarget = false; return label;
         }
         private void OnDestroy()
         {

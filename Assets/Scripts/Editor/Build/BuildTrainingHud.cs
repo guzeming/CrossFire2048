@@ -1,4 +1,5 @@
 using OperationBlacktide.Client.Content;
+using OperationBlacktide.Shared.Battle;
 using OperationBlacktide.Client.Gameplay.Combat;
 using OperationBlacktide.Client.Gameplay.UI;
 using System;
@@ -24,9 +25,9 @@ namespace OperationBlacktide.Client.Editor
         public const string PrefabPath = "Assets/Resources/UI/Panels/TrainingPanel.prefab";
         public const string IconFolder = "Assets/UI/Hud/Weapons";
         private static readonly Vector2 Center = new Vector2(.5f, .5f);
-        private static readonly Color Ink = new Color32(12, 20, 25, 170);
-        private static readonly Color White = new Color32(238, 244, 241, 255);
-        private static readonly Color Muted = new Color32(174, 189, 191, 255);
+        private static readonly Color Ink = new Color32(16, 21, 37, 196);
+        private static readonly Color White = BlackGoldTheme.Text;
+        private static readonly Color Muted = BlackGoldTheme.Muted;
         private static readonly Color Accent = BlackGoldTheme.Gold;
         private static Font font;
         private static Sprite whiteSprite;
@@ -60,7 +61,7 @@ namespace OperationBlacktide.Client.Editor
 
                 var location = Card("Location", safe, new Vector2(0,1), new Vector2(158,-62), new Vector2(252,68));
                 Box("Accent", location, new Vector2(-124,0), new Vector2(3,68), Accent);
-                Label("Map", location, "DUST II", new Vector2(0,12), new Vector2(212,28), 24, White);
+                Label("Map", location, MapCatalog.Get(MapCatalog.Default).Name, new Vector2(0,12), new Vector2(212,28), 24, White);
 
                 var timer = Card("Session", safe, new Vector2(.5f,1), new Vector2(0,-62), new Vector2(158,76));
                 Bind(fields, "sessionCard", timer.gameObject);
@@ -113,7 +114,7 @@ namespace OperationBlacktide.Client.Editor
                     Vector2 position = horizontal ? new Vector2(i == 0 ? -9 : 9, 0) : new Vector2(0, i == 2 ? -9 : 9);
                     Vector2 size = horizontal ? new Vector2(8,2) : new Vector2(2,8);
                     Box("Outline" + i, aim, position, size + new Vector2(2,2), new Color(0,0,0,.8f));
-                    Box("Arm" + i, aim, position, size, new Color32(180,239,206,255));
+                    Box("Arm" + i, aim, position, size, BlackGoldTheme.Mint);
                 }
                 aim.gameObject.SetActive(false);
                 fields.ApplyModifiedPropertiesWithoutUndo();

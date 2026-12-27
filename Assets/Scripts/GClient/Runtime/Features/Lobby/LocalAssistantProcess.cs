@@ -14,14 +14,16 @@ namespace OperationBlacktide.Client.Features.Lobby
         private readonly BlockingCollection<string> outgoing = new BlockingCollection<string>(64);
         private readonly ConcurrentQueue<string> incoming = new ConcurrentQueue<string>();
         private bool disposed;
-        public bool HasExited => process.HasExited;
+        private volatile bool outputClosed;
+        // Process exit may race its final stdout callbacks; drain the terminal message first.
+        public bool HasExited => outputClosed && process.HasExited;
 
-        public LocalAssistantProcess(string executable, string root, bool install = false)
+        public LocalAssistantProcess(string executable, string root)
         {
             if (!File.Exists(executable)) throw new FileNotFoundException("请先安装本地助手模型");
             process = new Process { StartInfo = new ProcessStartInfo
             {
-                FileName = executable, Arguments = (install ? "--install " : "") + "\"" + root.TrimEnd('\\', '/') + "\"",
+                FileName = executable, Arguments = "\"" + root.TrimEnd('\\', '/') + "\"",
                 WorkingDirectory = Path.GetDirectoryName(executable), UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false)
@@ -33,7 +35,11 @@ namespace OperationBlacktide.Client.Features.Lobby
             process.BeginOutputReadLine(); process.BeginErrorReadLine();
             Task.Run(WriteLoop);
         }
-        private void OnOutput(object sender, DataReceivedEventArgs e) { if (!disposed && e.Data != null) incoming.Enqueue(e.Data); }
+        private void OnOutput(object sender, DataReceivedEventArgs e)
+        {
+            if (e.Data == null) { outputClosed = true; return; }
+            if (!disposed) incoming.Enqueue(e.Data);
+        }
         private void OnError(object sender, DataReceivedEventArgs e) { }
         public bool TryRead(out string message) => incoming.TryDequeue(out message);
         public bool Send(string message) => !disposed && !outgoing.IsAddingCompleted && outgoing.TryAdd(message);

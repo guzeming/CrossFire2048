@@ -1,3 +1,5 @@
+using OperationBlacktide.Shared.Battle;
+using UnityEngine.SceneManagement;
 using System.Collections.Generic;
 using OperationBlacktide.Client.UI;
 using OperationBlacktide.Client.Gameplay.Vision;
@@ -19,9 +21,9 @@ namespace OperationBlacktide.Client.Gameplay.UI
         }
 
         const float CardWidth = 68, CardStep = 74, MapSize = 208;
-        static readonly Color Friendly = new Color32(117, 199, 227, 255);
-        static readonly Color Enemy = new Color32(235, 131, 123, 255);
-        static readonly Color LowHealth = new Color32(255, 99, 87, 255);
+        static readonly Color Friendly = BlackGoldTheme.Mint;
+        static readonly Color Enemy = BlackGoldTheme.Coral;
+        static readonly Color Self = BlackGoldTheme.Text;
         readonly Dictionary<int, Slot> slots = new Dictionary<int, Slot>();
         readonly List<CombatHudParticipant> ordered = new List<CombatHudParticipant>();
         readonly List<int> removed = new List<int>();
@@ -42,32 +44,42 @@ namespace OperationBlacktide.Client.Gameplay.UI
             return hud;
         }
 
+        public void RefreshMap()
+        {
+            var definition = MapCatalog.ForScene(SceneManager.GetActiveScene().path) ?? MapCatalog.Get(MapCatalog.Default);
+            layout = Resources.Load<CombatMapLayout>(definition.RadarResource);
+            root.Find("Minimap/Map name").GetComponent<Text>().text = definition.Name;
+            var image = map.GetComponent<RawImage>();
+            image.texture = layout != null ? layout.texture : null;
+            image.color = image.texture != null ? Color.white : BlackGoldTheme.Surface;
+        }
         void Build(Font value)
         {
             font = value;
             root = (RectTransform)transform;
-            layout = Resources.Load<CombatMapLayout>("Gameplay/DustIIRadar");
+
             var radar = Rect(root, "Minimap", 24, 24, 232, 270);
-            Fill(radar, "Radar background", 0, 0, 232, 270, new Color32(9, 14, 19, 228));
-            Fill(radar, "Accent", 0, 0, 232, 2, BlackGoldTheme.Gold);
-            Label(radar, "Map name", "DUST II", 12, 4, 158, 24, 14, BlackGoldTheme.Text, TextAnchor.MiddleLeft);
+            BlackGoldTheme.SurfaceFor(Fill(radar, "Radar background", 0, 0, 232, 270, BlackGoldTheme.Ink));
+            HudGlyph.Place(radar, HudGlyph.Shape.Advance, 12, 10, 14, Enemy);
+            Label(radar, "Map name", "", 32, 4, 144, 24, 14, Self, TextAnchor.MiddleLeft);
             Label(radar, "North", "N ↑", 176, 4, 44, 24, 13, BlackGoldTheme.Muted);
             map = Rect(radar, "Map", 12, 32, MapSize, MapSize);
             var image = map.gameObject.AddComponent<RawImage>();
-            image.texture = layout != null ? layout.texture : null;
-            image.color = layout != null ? Color.white : new Color32(19, 28, 35, 255);
             image.raycastTarget = false;
+            RefreshMap();
             map.gameObject.AddComponent<RectMask2D>();
-            Label(radar, "Self legend", "自己", 12, 242, 48, 24, 12, BlackGoldTheme.Gold);
+            Label(radar, "Self legend", "自己", 12, 242, 48, 24, 12, Self);
             Label(radar, "Ally legend", "队友", 66, 242, 48, 24, 12, Friendly);
             Label(radar, "Enemy legend", "可见敌人", 120, 242, 100, 24, 12, Enemy);
-            bomb = Label(map, "Bomb", "C4", 0, 0, 28, 18, 12, BlackGoldTheme.Gold);
+            bomb = Label(map, "Bomb", "C4", 0, 0, 28, 20, 13, BlackGoldTheme.Violet);
+            ShadowFor(bomb);
             bomb.gameObject.SetActive(false);
             roster = Rect(root, "Team rosters", 0, 14, 1040, 134);
             roster.anchorMin = roster.anchorMax = new Vector2(.5f, 1);
             roster.pivot = new Vector2(.5f, 1);
             allies = Label(roster, "Allies", "我方", 0, 0, 364, 23, 13, Friendly, TextAnchor.MiddleLeft);
             opponents = Label(roster, "Opponents", "敌方", 676, 0, 364, 23, 13, Enemy, TextAnchor.MiddleRight);
+            ShadowFor(allies); ShadowFor(opponents);
             Resize();
         }
 
@@ -76,7 +88,8 @@ namespace OperationBlacktide.Client.Gameplay.UI
             for (int i = 0; i < sites.Count; i++)
             {
                 string name = "Site " + i;
-                var marker = map.Find(name)?.GetComponent<Text>() ?? Label(map, name, i == 0 ? "A" : "B", 0, 0, 26, 30, 17, BlackGoldTheme.Gold);
+                var marker = map.Find(name)?.GetComponent<Text>() ?? Label(map, name, i == 0 ? "A" : "B", 0, 0, 26, 30, 17, BlackGoldTheme.Violet);
+                ShadowFor(marker);
                 Place(marker.rectTransform, sites[i]);
                 marker.transform.SetSiblingIndex(i);
             }
@@ -87,7 +100,7 @@ namespace OperationBlacktide.Client.Gameplay.UI
             bomb.gameObject.SetActive(visible && layout != null);
             if (!visible) return;
             Place(bomb.rectTransform, position);
-            bomb.color = planted ? LowHealth : BlackGoldTheme.Gold;
+            bomb.color = planted ? Enemy : BlackGoldTheme.Violet;
             bomb.transform.SetAsLastSibling();
         }
 
@@ -126,15 +139,16 @@ namespace OperationBlacktide.Client.Gameplay.UI
                 slot.Name.text = p.Name ?? "";
                 slot.Self.text = self ? "你" : "";
                 slot.Portrait.sprite = p.Portrait; slot.Portrait.enabled = p.Portrait != null;
-                slot.Portrait.color = alive && p.Connected ? Color.white : new Color(.38f, .38f, .38f, .8f);
-                slot.Shade.color = alive && p.Connected ? Color.clear : new Color(0, 0, 0, .28f);
-                slot.Accent.color = self ? BlackGoldTheme.Gold : team;
+                slot.Portrait.color = alive && p.Connected ? Color.white : new Color(.43f, .5f, .63f, .8f);
+                slot.Shade.color = alive && p.Connected ? Color.clear : new Color(.06f, .08f, .15f, .38f);
+                slot.Accent.color = self ? Self : team;
                 slot.Vitals.text = p.HasSnapshot ? Mathf.Max(0, p.Health).ToString() : "--";
                 float health = p.HasSnapshot ? Mathf.Clamp01((float)p.Health / Mathf.Max(1, p.MaxHealth)) : 0;
                 slot.Health.rectTransform.sizeDelta = new Vector2(CardWidth * health, 4);
-                slot.Health.color = health <= .25f ? LowHealth : team;
+                slot.Health.color = team;
+                slot.Vitals.color = health <= .25f && alive ? Enemy : Self;
                 slot.Status.text = !p.HasSnapshot ? "连接中" : !p.Connected ? "离线" : !alive ? "阵亡" : string.IsNullOrEmpty(p.Status) ? "存活" : p.Status;
-                slot.Status.color = !p.HasSnapshot || !p.Connected || !alive ? BlackGoldTheme.Muted : p.Status == "换弹中" ? BlackGoldTheme.Gold : team;
+                slot.Status.color = !p.HasSnapshot || !p.Connected || !alive ? BlackGoldTheme.Muted : p.Status == "换弹中" ? BlackGoldTheme.Violet : team;
             }
             allies.text = $"我方  {friendlyAlive} / {friendlyIndex}";
             opponents.text = $"敌方  {enemyAlive} / {enemyIndex}";
@@ -163,7 +177,8 @@ namespace OperationBlacktide.Client.Gameplay.UI
                         observerVision.CanSeeCharacter(position, p.WorldTransform));
                 marker.gameObject.SetActive(visible);
                 if (!visible) continue;
-                marker.color = p.Id == localId ? BlackGoldTheme.Gold : friendly ? Friendly : Enemy;
+                marker.color = p.Id == localId ? Self : friendly ? Friendly : Enemy;
+                marker.rectTransform.localScale = Vector3.one * (p.Id == localId ? 1.28f : 1);
                 Place(marker.rectTransform, position);
                 float yaw = p.WorldTransform != null ? p.WorldTransform.eulerAngles.y : p.Yaw;
                 marker.rectTransform.localRotation = Quaternion.Euler(0, 0, -yaw);
@@ -174,23 +189,31 @@ namespace OperationBlacktide.Client.Gameplay.UI
         Slot CreateSlot(int id)
         {
             var r = Rect(roster, "Player " + id, 0, 26, CardWidth, 112);
-            Fill(r, "Card background", 0, 0, CardWidth, 112, new Color32(12, 18, 23, 222));
+            BlackGoldTheme.SurfaceFor(Fill(r, "Card background", 0, 0, CardWidth, 112, BlackGoldTheme.Ink));
             var slot = new Slot { Root = r };
-            slot.Accent = Fill(r, "Team accent", 0, 0, CardWidth, 2, Friendly);
+            slot.Accent = Fill(r, "Team accent", 6, 0, 36, 3, Friendly);
             slot.Portrait = Fill(r, "Portrait", 6, 3, 56, 55, Color.white);
             slot.Portrait.preserveAspect = true;
             slot.Shade = Fill(r, "Unavailable shade", 0, 2, CardWidth, 56, Color.clear);
-            Fill(r, "Health backing", 0, 58, CardWidth, 4, new Color32(44, 50, 57, 255));
+            Fill(r, "Health backing", 0, 58, CardWidth, 4, BlackGoldTheme.Surface);
             slot.Health = Fill(r, "Health fill", 0, 58, CardWidth, 4, Friendly);
             slot.Vitals = Label(r, "Health value", "--", 25, 28, 40, 30, 16, BlackGoldTheme.Text, TextAnchor.MiddleRight);
-            slot.Vitals.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1, -1);
-            slot.Self = Label(r, "Local player", "", 3, 4, 22, 21, 12, BlackGoldTheme.Gold);
+            ShadowFor(slot.Vitals);
+            slot.Self = Label(r, "Local player", "", 3, 4, 22, 21, 12, Self);
+            ShadowFor(slot.Self);
             slot.Name = Label(r, "Name", "", 3, 65, 62, 20, 12, BlackGoldTheme.Text);
             slot.Name.resizeTextForBestFit = true; slot.Name.resizeTextMinSize = 9; slot.Name.resizeTextMaxSize = 12;
             slot.Status = Label(r, "Status", "", 2, 87, 64, 21, 12, Friendly);
             var marker = Rect(map, "Player marker " + id, 0, 0, 14, 16);
             slot.Marker = marker.gameObject.AddComponent<TacticalMapMarker>(); slot.Marker.raycastTarget = false;
             return slot;
+        }
+
+        static void ShadowFor(Text label)
+        {
+            var shadow = label.GetComponent<Shadow>() ?? label.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = BlackGoldTheme.Ink;
+            shadow.effectDistance = new Vector2(1, -2);
         }
 
         void Place(RectTransform marker, Vector3 world)

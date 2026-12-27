@@ -15,7 +15,7 @@ public sealed class DemolitionProcessAllocator : IDemolitionAllocator
     static readonly JsonSerializerOptions Json = new() { IncludeFields = true, WriteIndented = true };
     public DemolitionProcessAllocator(string executable, string keyFile, string directory)
     { this.executable = Path.GetFullPath(executable); this.keyFile = Path.GetFullPath(keyFile); this.directory = Path.GetFullPath(directory); }
-    public int Start(string id, MatchSeat[] seats)
+    public int Start(string id, MatchSeat[] seats, string mapId)
     {
         if (!File.Exists(executable)) throw new FileNotFoundException("Build the Unity battle server first.", executable);
         if (processes.Count >= 4) throw new InvalidOperationException("Local battle process capacity reached.");
@@ -24,7 +24,7 @@ public sealed class DemolitionProcessAllocator : IDemolitionAllocator
         string folder = Path.Combine(directory, id); Directory.CreateDirectory(folder);
         string ready = Path.Combine(folder, "ready"), result = Path.Combine(folder, "result.json"), stop = Path.Combine(folder, "stop");
         string manifest = Path.Combine(folder, "manifest.json");
-        File.WriteAllText(manifest, JsonSerializer.Serialize(new DemolitionManifest { MatchId = id, KeyFile = keyFile, Port = port,
+        File.WriteAllText(manifest, JsonSerializer.Serialize(new DemolitionManifest { MatchId = id, MapId = OperationBlacktide.Shared.Battle.MapCatalog.Get(mapId).Id, KeyFile = keyFile, Port = port,
             ReadyFile = ready, ResultFile = result, Seats = seats }, Json));
         var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
             WorkingDirectory = Path.GetDirectoryName(executable)! };

@@ -73,8 +73,8 @@ public partial class MainWindow : Window
         try
         {
             await Dispatcher.Yield(DispatcherPriority.Render); Capture(preview);
-            Pages.SelectedIndex = 1; ToolSearch.Text = "投掷";
-            if (ToolsList.Items.Count != 2) throw new Exception("Tool search did not find both throwable-related tools.");
+            Pages.SelectedIndex = 1; ToolSearch.Text = "构建游戏客户端";
+            if (ToolsList.Items.Count != 1) throw new Exception("Tool search did not find the client build tool.");
             ToolSearch.Text = ""; ToolsList.SelectedIndex = 0;
             if (ToolsList.Items.Count != ToolCatalog.All.Count) throw new Exception("Tool list did not reset after search.");
             await Dispatcher.Yield(DispatcherPriority.Render);
@@ -124,7 +124,7 @@ public partial class MainWindow : Window
             ClientStatus.Foreground = File.Exists(paths.Client) ? Green : Muted;
             ClientDetail.Text = File.Exists(paths.Client) ? "Windows · 可多开" : "首次启动将自动构建";
             AccountStatus.Text = services.AccountLabel; AccountStatus.Foreground = services.TcpListening ? services.AccountManaged ? Green : Orange : Muted;
-            BattleStatus.Text = services.BattleLabel; BattleStatus.Foreground = services.UdpListening ? services.BattleManaged ? Green : Orange : Muted;
+            BattleStatus.Text = services.BattleLabel; BattleStatus.Foreground = services.UdpListening ? services.BattleManaged && services.MapPoolCurrent ? Green : Orange : Muted;
             UnityStatus.Text = File.Exists(unityPath) ? "可用" : "需要设置路径"; UnityStatus.Foreground = File.Exists(unityPath) ? Green : Orange;
             EnvironmentNote.Text = services.HasForeignPort
                 ? "检测到端口已被其他启动方式占用。请先关闭旧服务，再用本面板启动；面板只停止有管理记录的进程。"
@@ -137,6 +137,7 @@ public partial class MainWindow : Window
     private void UpdateButtons()
     {
         PlayButton.IsEnabled = PlayTogetherButton.IsEnabled = SecondClientButton.IsEnabled = RunToolButton.IsEnabled = !busy;
+        OpenConfigButton.IsEnabled = StopConfigButton.IsEnabled = !busy;
         StartServerButton.IsEnabled = !busy && services?.Ready != true;
         StopServerButton.IsEnabled = RestartServerButton.IsEnabled = !busy && services?.Managed == true;
         ToolsList.IsEnabled = ToolSearch.IsEnabled = !busy;
@@ -233,10 +234,10 @@ public partial class MainWindow : Window
     {
         var state = await Task.Run(() => StatusReader.Read(paths));
         if (state.Ready) { Log("账号服与战斗服均已运行。"); return; }
-        if (state.HasForeignPort) throw new InvalidOperationException("7777 或 7778 端口已被其他服务占用，请先关闭旧服务。未改动占用端口的进程。");
+        if (state.HasForeignPort) throw new InvalidOperationException("7777–7779 中有端口已被其他服务占用，请先关闭旧服务。未改动占用端口的进程。");
         if (state.Managed)
         {
-            Log("服务状态不完整，先正常停止已有托管服务。");
+            Log(state.MapPoolCurrent ? "服务状态不完整，先正常停止已有托管服务。" : "地图配置已更新，先正常停止旧版托管服务。");
             int stopped = progressStart + (progressEnd - progressStart) / 5;
             await Execute(commands.Script("stop-local-server.ps1"), progressStart, stopped);
             progressStart = stopped;
@@ -253,6 +254,8 @@ public partial class MainWindow : Window
     private async void PlayTogether(object sender, RoutedEventArgs e) => await Job("开服并启动游戏", async () => { await EnsureClient(0, 50); await EnsureServers(50, 100); LaunchClient(); });
     private async void StartServers(object sender, RoutedEventArgs e) => await Job("启动服务器", () => EnsureServers());
     private async void StopServers(object sender, RoutedEventArgs e) => await Job("停止服务器", () => Execute(commands.Script("stop-local-server.ps1")));
+    private async void OpenConfigEditor(object sender, RoutedEventArgs e) => await Job("打开网页配置", () => Execute(commands.Script("GameConfigEditor/manage.ps1", target: "Open")), canCancel: true);
+    private async void StopConfigEditor(object sender, RoutedEventArgs e) => await Job("停止配置服务", () => Execute(commands.Script("GameConfigEditor/manage.ps1", target: "Stop")));
     private async void RestartServers(object sender, RoutedEventArgs e) => await Job("重启服务器", async () =>
     { await Execute(commands.Script("stop-local-server.ps1"), 0, 20); await EnsureServers(20, 100); });
 
@@ -301,20 +304,10 @@ public partial class MainWindow : Window
             switch (tool.Argument)
             {
                 case "dotnet": steps.Add(commands.Build(tool.File)); break;
-                case "integration":
-                    if (!File.Exists(paths.BattleServer)) steps.Add(commands.Script("build-battle.ps1", RequireUnity(), "Server"));
-                    steps.Add(commands.Build("GServer/OperationBlacktide.Server"));
-                    steps.Add(commands.Dotnet("run", "--project", paths.At(tool.File), "-c", "Release", "--", paths.Root)); break;
                 case "self-test":
                     if (!File.Exists(paths.Viewer)) steps.Add(commands.Build("GTools/LogViewer"));
                     steps.Add(new Command(paths.Viewer, paths.Root, new[] { "--self-test" })); break;
                 default:
-                    if (tool.File == "verify-battle-client.ps1")
-                    {
-                        if (!File.Exists(paths.BattleServer)) steps.Add(commands.Script("build-battle.ps1", RequireUnity(), "Server"));
-                        if (!File.Exists(paths.At("GServer/OperationBlacktide.Server/bin/Release/net8.0/OperationBlacktide.Server.dll")))
-                            steps.Add(commands.Build("GServer/OperationBlacktide.Server"));
-                    }
                     steps.Add(commands.Script(tool.File, unity, tool.Argument.Length > 0 ? tool.Argument : null)); break;
             }
             for (int i = 0; i < steps.Count; i++) await Execute(steps[i], i * 100 / steps.Count, (i + 1) * 100 / steps.Count);
@@ -370,6 +363,7 @@ public partial class MainWindow : Window
     private void OpenAllLogs(object sender, RoutedEventArgs e) => OpenPath("Logs");
     private void OpenBuildFolder(object sender, RoutedEventArgs e) => OpenPath("Builds");
     private void OpenToolsFolder(object sender, RoutedEventArgs e) => OpenPath("GTools");
+    private void OpenConfigFolder(object sender, RoutedEventArgs e) => OpenPath("GConfig");
     private void OpenVerificationFolder(object sender, RoutedEventArgs e) => OpenPath(".build-check");
     private void OpenLauncherLogs(object sender, RoutedEventArgs e) => OpenPath("Logs/Launcher");
     private void ClearOutput(object sender, RoutedEventArgs e) { lines.Clear(); Output.Clear(); }

@@ -19,14 +19,14 @@ static class Program
     {
         DemolitionTacticsValidation.Run(Check);
         string root = Path.GetFullPath(args.Length == 0 ? "." : args[0]);
-        var info = JsonSerializer.Deserialize<GameLogicInfo>(File.ReadAllText(Path.Combine(root, "GConfig/Modes/battle.json")), Json);
-        var training = JsonSerializer.Deserialize<GameLogicInfo>(File.ReadAllText(Path.Combine(root, "GConfig/Modes/training.json")), Json);
-        info.Validate(); training.Validate();
-        var data = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "GConfig/Weapons.json")));
-        var ids = new HashSet<string>();
-        foreach (var item in data.RootElement.GetProperty("weapons").EnumerateArray())
-        { var weapon = item.Deserialize<WeaponInfo>(Json); weapon.Validate(); Check(ids.Add(weapon.id), "Duplicate weapon ID"); }
-        var battle = JsonSerializer.Deserialize<WeaponInfo>(File.ReadAllText(Path.Combine(root, "GConfig/BattleWeapon.json")), Json); battle.Validate();
+        var modes = JsonSerializer.Deserialize<GameLogicTable>(File.ReadAllText(Path.Combine(root, "GConfig/Modes.json")), Json);
+        modes.Validate();
+        var info = modes.Find("battle");
+        var training = modes.Find("training");
+        var weapons = JsonSerializer.Deserialize<WeaponTable>(File.ReadAllText(Path.Combine(root, "GConfig/Weapons.json")), Json);
+        weapons.Validate();
+        var battle = weapons.Find("battle_m4");
+        Check(weapons.Find(38) == battle && modes.Find(1) == training && modes.Find(2) == info, "Table numeric IDs changed");
         Check(battle.magazineSize == BattleProtocol.Capacity && battle.reserveAmmo == BattleProtocol.Reserve, "Battle defaults migrated unexpectedly");
         Reject(() => new Weapon("bad", new WeaponInfo { id = "bad", cycleTime = float.NaN }), "Nonfinite weapon accepted");
         Reject(() => new GameLogic(new GameLogicInfo { id = "bad", components = new[] { "world", "clock", "clock" } }, true), "Duplicate gameplay component accepted");

@@ -35,6 +35,8 @@ namespace OperationBlacktide.Client.Features.Demolition
         {
             if (!client.IsConnected) { Fail("账号连接已断开，请重新登录"); return; }
             if (Busy && request.Action != LobbyAction.Poll && request.Action != LobbyAction.CancelQueue && request.Action != LobbyAction.DeclineMatch) return;
+            if (request.Action == LobbyAction.Queue || request.Action == LobbyAction.CreateRoom)
+                request.MapIds = Lobby.MapSelection.Selected;
             request.RequestId = ++requestId;
             if (request.Action != LobbyAction.Poll)
             {
@@ -64,7 +66,7 @@ namespace OperationBlacktide.Client.Features.Demolition
             if (response.Match != null && response.Match.MatchId != entered && SceneManager.GetActiveScene().path == GameSceneFlow.LobbyScenePath && !GameSceneFlow.Instance.IsLoading)
             {
                 entered = response.Match.MatchId; PendingMatch = response.Match;
-                GameSceneFlow.Instance.EnterBattleArena(); inBattle = true;
+                GameSceneFlow.Instance.EnterBattleArena(response.Match.MapId); inBattle = true;
             }
         }
         void Update()

@@ -7,38 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: ctm_swat_lead_head
-    second: {fileID: 2100000, guid: 4109ecae4301eaf4eb26cc21cab80cb7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_swat_leader_hair
-    second: {fileID: 2100000, guid: 8ffadf6b10a13604c9b4d52022c831b4, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_swat_leader_headset
-    second: {fileID: 2100000, guid: 8ddde092c2e42ec449224fc176456d10, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_swat_leader_pant
-    second: {fileID: 2100000, guid: eb24a2dc610a6ca499dc3e6408fd43f1, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_swat_leader_upperbody
-    second: {fileID: 2100000, guid: fa505c9b7b8add24c91d9ff3b226c3f1, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: glove_hardknuckle_black
-    second: {fileID: 2100000, guid: fc39ca8c71cf457478220eeeca68a811, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: w_eq_defuser
-    second: {fileID: 2100000, guid: 0e9cf5927bbb4934f87d81e9dc2de504, type: 2}
+      name: A6_Palette
+    second: {fileID: 2100000, guid: eced5641b963d63449d761c9b97d1001, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
@@ -107,7 +77,7 @@ ModelImporter:
   tangentSpace:
     normalSmoothAngle: 60
     normalImportMode: 0
-    tangentImportMode: 3
+    tangentImportMode: 2
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1

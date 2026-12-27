@@ -86,20 +86,27 @@ public sealed class Commands
 
 public sealed record ServiceStatus(bool TcpListening, bool UdpListening, bool AccountManaged, bool BattleManaged, int Clients)
 {
-    public bool Ready => TcpListening && UdpListening && AccountManaged && BattleManaged;
+    public bool MapPoolCurrent { get; init; } = true;
+    public bool Ready => TcpListening && UdpListening && AccountManaged && BattleManaged && MapPoolCurrent;
     public bool Managed => AccountManaged || BattleManaged;
     public bool HasForeignPort => TcpListening && !AccountManaged || UdpListening && !BattleManaged;
     public string AccountLabel => TcpListening ? AccountManaged ? "运行中" : "端口已占用" : "未启动";
-    public string BattleLabel => UdpListening ? BattleManaged ? "运行中" : "端口已占用" : "未启动";
+    public string BattleLabel => !UdpListening ? "未启动" : !BattleManaged ? "端口已占用" : MapPoolCurrent ? "运行中" : "需重启";
 }
 
 public static class StatusReader
 {
+    internal static readonly IReadOnlyDictionary<int, string> ArenaByPort = new Dictionary<int, string>
+    {
+        [7778] = "amber-souk-v1", [7779] = "firing-range-v1"
+    };
+
     public static ServiceStatus Read(ProjectPaths paths)
     {
         var ip = IPGlobalProperties.GetIPGlobalProperties();
-        bool tcp = ip.GetActiveTcpListeners().Any(e => e.Port == 7777), udp = ip.GetActiveUdpListeners().Any(e => e.Port == 7778);
-        bool account = false, battle = false;
+        bool tcp = ip.GetActiveTcpListeners().Any(e => e.Port == 7777);
+        bool account = false; int battleProcesses = 0;
+        var currentArenas = new HashSet<int>();
         string file = paths.At("data/local-server-processes.json");
         if (File.Exists(file))
         {
@@ -114,17 +121,29 @@ public static class StatusReader
                     string expected = record.GetProperty("Path").GetString() ?? "";
                     if (!IsSameProcess(id, ticks, expected)) continue;
                     if (Path.GetFileName(expected).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase)) account = true;
-                    if (expected.Equals(paths.BattleServer, StringComparison.OrdinalIgnoreCase)) battle = true;
+                    if (!expected.Equals(paths.BattleServer, StringComparison.OrdinalIgnoreCase)) continue;
+                    battleProcesses++;
+                    // Older records still identify owned processes so they can be stopped safely.
+                    if (record.TryGetProperty("Port", out var port) && port.TryGetInt32(out int number) &&
+                        ArenaByPort.TryGetValue(number, out string? map) &&
+                        record.TryGetProperty("MapId", out var idField) && idField.GetString() == map)
+                        currentArenas.Add(number);
                 }
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException or KeyNotFoundException or FormatException) { }
         }
+        bool battle = battleProcesses >= ArenaByPort.Count;
+        var listeningPorts = ip.GetActiveUdpListeners().Select(e => e.Port).ToHashSet();
+        bool udp = ArenaByPort.Keys.All(listeningPorts.Contains);
         int clients = 0;
         foreach (var process in Process.GetProcessesByName("Blacktide"))
         {
             using (process) { if (PathMatches(process, paths.Client)) clients++; }
         }
-        return new ServiceStatus(tcp, udp, account, battle, clients);
+        return new ServiceStatus(tcp, udp, account, battle, clients)
+        {
+            MapPoolCurrent = battleProcesses == currentArenas.Count
+        };
     }
     public static bool IsSameProcess(int id, long ticks, string expected)
     {

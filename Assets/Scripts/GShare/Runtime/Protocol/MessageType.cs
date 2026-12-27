@@ -22,5 +22,8 @@ namespace OperationBlacktide.Shared.Protocol
         BattleJoinResponse = 21,
         DemolitionRequest = 30,
         DemolitionResponse = 31,
+        ChatSend = 40,
+        ChatResult = 41,
+        ChatMessage = 42,
     }
 }

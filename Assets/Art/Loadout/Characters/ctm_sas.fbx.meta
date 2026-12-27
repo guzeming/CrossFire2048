@@ -7,33 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: ctm_sas_body
-    second: {fileID: 2100000, guid: 518a4a9337abeab44a1a8f6a68b2694c, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_sas_bodylegs
-    second: {fileID: 2100000, guid: 51a6a3a8bd1b58c4c95fcdcad78e6898, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_sas_head_gasmask
-    second: {fileID: 2100000, guid: 7bd2570c737b7f54793f902fca796bbb, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_sas_lenses
-    second: {fileID: 2100000, guid: e628662deac17834ba20b086eff5c853, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: glove_hardknuckle_black
-    second: {fileID: 2100000, guid: 2b83cb0a1a81a064fa29ac2b76469b4d, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: w_eq_defuser
-    second: {fileID: 2100000, guid: 3d4f23b359f30104c89586a713a661c6, type: 2}
+      name: A1_Palette
+    second: {fileID: 2100000, guid: e2268f553fdf9ab42bbfcfa40a0e6c01, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
@@ -102,7 +77,7 @@ ModelImporter:
   tangentSpace:
     normalSmoothAngle: 60
     normalImportMode: 0
-    tangentImportMode: 3
+    tangentImportMode: 2
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1

@@ -126,7 +126,7 @@
             </StackPanel></Border>
             <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,10,0"><StackPanel>
                 <TextBlock Text="战斗服务器" Style="{StaticResource SmallLabel}"/><TextBlock x:Name="BattleStatus" Text="检查中…" FontSize="18" Margin="0,5,0,2"/>
-                <TextBlock Text="UDP 7778 · 服务端权威" Style="{StaticResource SmallLabel}"/>
+                <TextBlock Text="UDP 7778–7779 · 两张地图" Style="{StaticResource SmallLabel}"/>
             </StackPanel></Border>
             <Border Style="{StaticResource Card}" Padding="16,12"><StackPanel>
                 <TextBlock Text="UNITY 编辑器" Style="{StaticResource SmallLabel}"/><TextBlock x:Name="UnityStatus" Text="检查中…" FontSize="18" Margin="0,5,0,2"/>
@@ -162,11 +162,22 @@
                             <Button Content="打开 Unity 工程" Click="OpenUnity"/>
                         </StackPanel></Border>
                     </UniformGrid>
+                    <Border Style="{StaticResource Card}" Margin="0,12,0,0"><DockPanel LastChildFill="True">
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+                            <Button x:Name="OpenConfigButton" Content="打开网页配置" Style="{StaticResource Primary}" Click="OpenConfigEditor" Margin="0,0,8,0"/>
+                            <Button x:Name="StopConfigButton" Content="停止配置服务" Click="StopConfigEditor" Margin="0,0,8,0"/>
+                            <Button Content="配置文件目录" Click="OpenConfigFolder"/>
+                        </WrapPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="数据配置" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <TextBlock Text="在网页中编辑武器数值与玩法规则，保存后导出游戏配置。" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </DockPanel></Border>
                     <TextBlock x:Name="EnvironmentNote" Text="联机入口：大厅 → 联机测试场。关闭面板后，已启动的游戏和服务器会继续运行。"
                                Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="3,14,3,4"/>
                 </StackPanel></ScrollViewer>
             </TabItem>
-            <TabItem Header="构建与验证">
+            <TabItem Header="构建与检查">
                 <Grid TextElement.Foreground="#EAF0F4">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="280"/></Grid.ColumnDefinitions>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -189,8 +200,8 @@
                         <TextBlock x:Name="SelectedToolDetail" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
                         <Button x:Name="RunToolButton" Content="运行所选工具" Style="{StaticResource Primary}" Click="RunTool" Margin="0,18,0,10"/>
                         <Button Content="打开构建产物" Click="OpenBuildFolder" Margin="0,0,0,8"/>
-                        <Button Content="打开验证结果" Click="OpenVerificationFolder"/>
-                        <TextBlock Text="构建和验证按顺序执行。运行详情显示在下方输出区。" TextWrapping="Wrap" Style="{StaticResource SmallLabel}" Margin="0,16,0,0"/>
+                        <Button Content="打开构建工作目录" Click="OpenVerificationFolder"/>
+                        <TextBlock Text="构建和检查按顺序执行。运行详情显示在下方输出区。" TextWrapping="Wrap" Style="{StaticResource SmallLabel}" Margin="0,16,0,0"/>
                     </StackPanel></ScrollViewer></Border>
                 </Grid>
             </TabItem>
@@ -208,7 +219,7 @@
                         <Button Content="构建产物 Builds" Click="OpenBuildFolder" Margin="0,0,10,10"/>
                         <Button Content="所有日志 Logs" Click="OpenAllLogs" Margin="0,0,10,10"/>
                         <Button Content="工具脚本 GTools" Click="OpenToolsFolder" Margin="0,0,10,10"/>
-                        <Button Content="验证结果 .build-check" Click="OpenVerificationFolder" Margin="0,0,10,10"/>
+                        <Button Content="构建工作目录 .build-check" Click="OpenVerificationFolder" Margin="0,0,10,10"/>
                         <Button Content="服务端规划" Click="OpenServerPlan" Margin="0,0,10,10"/>
                     </WrapPanel>
                 </StackPanel></ScrollViewer>

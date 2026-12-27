@@ -14,6 +14,8 @@ namespace OperationBlacktide.Client.Features.Training
         protected override void OnOpen(object args)
         {
             AddButton(continueButton, () => UIManager.Instance.CloseAll(UILayer.Popup));
+            BlackGoldTheme.Style(continueButton, true);
+            BlackGoldTheme.Style(confirmButton, false);
             if (args is Action confirm) AddButton(confirmButton, () => confirm());
         }
 

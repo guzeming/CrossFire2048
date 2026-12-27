@@ -59,7 +59,7 @@ namespace OperationBlacktide.BattleServer
             string[] args = Environment.GetCommandLineArgs();
             if (!args.Contains("--battle-server")) return;
             var host = new GameObject("Authoritative battle server").AddComponent<BattleServerHost>();
-            try { host.StartServer(int.Parse(Argument(args, "--port", "7778")), Argument(args, "--battle-key", "data/battle.key"), Argument(args, "--logs", "Logs/Server"),
+            try { host.StartServer(int.Parse(Argument(args, "--port", (7778 + MapCatalog.Get(Argument(args, "--map", MapCatalog.Default)).PortOffset).ToString())), Argument(args, "--battle-key", "data/battle.key"), Argument(args, "--logs", "Logs/Server"),
                 int.Parse(Argument(args, "--bots", "0"))); }
             catch (Exception ex) { Debug.LogException(ex); Application.Quit(1); }
         }
@@ -90,7 +90,7 @@ namespace OperationBlacktide.BattleServer
             listener.NetworkReceiveEvent += Receive;
             listener.PeerDisconnectedEvent += (peer, info) => Leave(peer.Id, info.Reason.ToString());
             if (!network.Start(IPAddress.Loopback, IPAddress.IPv6Loopback, port)) throw new IOException("Battle UDP port unavailable: " + port);
-            log.Write("server_start", "loopback UDP " + port + "; tick=60 snapshot=20 room=" + BattleTicket.Room + " map=" + BattleProtocol.MapId + "; bots=" + bots, room: BattleTicket.Room);
+            log.Write("server_start", "loopback UDP " + port + "; tick=60 snapshot=20 room=" + BattleTicket.Room + " map=" + arena.MapId + "; bots=" + bots, room: BattleTicket.Room);
             Debug.Log("BATTLE_SERVER_READY port=" + port);
         }
         private void Join(ConnectionRequest request)
@@ -100,7 +100,7 @@ namespace OperationBlacktide.BattleServer
                 if (request.Data.AvailableBytes > BattleProtocol.MaxPacket || !request.Data.TryGetString(out string token) || token.Length > 1024)
                 { request.Reject(); joinRejects++; return; }
                 if (request.Data.AvailableBytes != 0 || connections.Count >= BattleProtocol.MaxPlayers ||
-                    !BattleTicket.TryRead(key, token, out var identity) || usedTickets.ContainsKey(identity.Nonce) ||
+                    !BattleTicket.TryRead(key, token, out var identity) || identity.MapId != arena.MapId || usedTickets.ContainsKey(identity.Nonce) ||
                     pawns.Values.Any(p => p.Identity.UserId == identity.UserId))
                 { request.Reject(); joinRejects++; return; }
                 usedTickets[identity.Nonce] = identity.Expires;
@@ -114,8 +114,8 @@ namespace OperationBlacktide.BattleServer
                 pawn.State.Id = nextId++;
                 pawns.Add(pawn.State.Id, pawn); connections.Add(peer.Id, pawn);
                 Respawn(pawn);
-                peer.Send(BattleProtocol.Write(BattlePacket.Welcome, w => { w.Write(pawn.State.Id); w.Write(tick); w.Write(BattleProtocol.MapId); }), DeliveryMethod.ReliableOrdered);
-                Event(pawn, "join", "Player joined " + BattleTicket.Room + " map=" + BattleProtocol.MapId);
+                peer.Send(BattleProtocol.Write(BattlePacket.Welcome, w => { w.Write(pawn.State.Id); w.Write(tick); w.Write(arena.MapId); }), DeliveryMethod.ReliableOrdered);
+                Event(pawn, "join", "Player joined " + BattleTicket.Room + " map=" + arena.MapId);
                 SynchronizeBots();
             }
             catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is IndexOutOfRangeException)

@@ -1,3 +1,5 @@
+using OperationBlacktide.Shared.Battle;
+using OperationBlacktide.Client.Features.Lobby;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -17,8 +19,8 @@ namespace OperationBlacktide.Client.App
     {
         public const string LoginScenePath = "Assets/Scenes/SampleScene.unity";
         public const string LobbyScenePath = "Assets/Scenes/LobbyScene.unity";
-        public const string TrainingScenePath = "Assets/Scenes/DustII.unity";
-        public const string BattleScenePath = "Assets/Scenes/BattleArena.unity";
+        public static string TrainingScenePath => MapCatalog.Get(MapCatalog.Default).TrainingScene;
+        public static string BattleScenePath => MapCatalog.Get(MapCatalog.Default).BattleScene;
 
         public static GameSceneFlow Instance { get; private set; }
         public AuthClient Auth { get; private set; }
@@ -36,6 +38,8 @@ namespace OperationBlacktide.Client.App
 
             Instance = this;
             Auth = GetComponent<AuthClient>();
+            if (GetComponent<OperationBlacktide.Client.Features.Lobby.LobbyChatService>() == null)
+                gameObject.AddComponent<OperationBlacktide.Client.Features.Lobby.LobbyChatService>();
             DontDestroyOnLoad(gameObject);
         }
 
@@ -83,7 +87,7 @@ namespace OperationBlacktide.Client.App
         public void EnterTrainingGround()
         {
             if (IsLoading) return;
-            LoadScene(Auth.Session.IsLoggedIn ? TrainingScenePath : LoginScenePath);
+            LoadScene(Auth.Session.IsLoggedIn ? MapCatalog.Get(MapSelection.Pick()).TrainingScene : LoginScenePath);
         }
 
         public void ReturnToLobby()
@@ -100,9 +104,9 @@ namespace OperationBlacktide.Client.App
             gateway.Join();
         }
 
-        public void EnterBattleArena()
+        public void EnterBattleArena(string mapId = MapCatalog.Default)
         {
-            if (!IsLoading) LoadScene(Auth.Session.IsLoggedIn ? BattleScenePath : LoginScenePath);
+            if (!IsLoading) LoadScene(Auth.Session.IsLoggedIn ? MapCatalog.Get(mapId).BattleScene : LoginScenePath);
         }
 
         private void OnLoginCompleted(LoginResponse response)
@@ -122,7 +126,7 @@ namespace OperationBlacktide.Client.App
 
         private static bool RequiresLogin(string scenePath)
         {
-            return scenePath == LobbyScenePath || scenePath == TrainingScenePath || scenePath == BattleScenePath;
+            return scenePath == LobbyScenePath || MapCatalog.ForScene(scenePath) != null;
         }
 
         private void LoadScene(string scenePath)
@@ -155,10 +159,11 @@ namespace OperationBlacktide.Client.App
 
                 while (true)
                 {
-                    bool isMap = scenePath == TrainingScenePath || scenePath == BattleScenePath;
+                    var map = MapCatalog.ForScene(scenePath);
+                    bool isMap = map != null;
                     string title = scenePath == LobbyScenePath ? "大厅" :
-                        scenePath == TrainingScenePath ? "训练场 · 沙 2" : isMap ? "沙 2" : "登录";
-                    loadingPanel.SetDestination(title, isMap);
+                        isMap ? (scenePath == map.TrainingScene ? "训练场 · " : "") + map.Name : "登录";
+                    loadingPanel.SetDestination(title, isMap, map?.AssetName);
                     // 先绘制遮罩，避免 LoadSceneAsync 的同步准备工作仍露出上一场景。
                     yield return null;
 
@@ -174,10 +179,11 @@ namespace OperationBlacktide.Client.App
                     operation.allowSceneActivation = false;
                     while (operation.progress < .9f)
                     {
-                        loadingPanel.SetProgress(operation.progress, "正在加载场景");
+                        // Unity 在 0.9 等待场景激活，将资源加载区间映射到界面的 0–70%。
+                        loadingPanel.SetProgress(Mathf.Clamp01(operation.progress / .9f) * .7f, "正在加载场景");
                         yield return null;
                     }
-                    loadingPanel.SetProgress(.9f, "正在进入场景");
+                    loadingPanel.SetProgress(.7f, "正在进入场景");
                     yield return null;
                     operation.allowSceneActivation = true;
                     while (!operation.isDone) yield return null;
@@ -213,6 +219,11 @@ namespace OperationBlacktide.Client.App
                     else
                     {
                         loadingPanel.SetProgress(1, "加载完成");
+                        // 快速加载也让进度条平滑走完，避免只播放一帧就收起；断线仍立即重定向。
+                        while (loadingPanel.DisplayedProgress < 1f &&
+                               (!RequiresLogin(scene.path) || Auth.Session.IsLoggedIn))
+                            yield return null;
+                        // 留出一帧绘制 100%，再恢复场景输入。
                         yield return null;
                     }
                     if (RequiresLogin(scene.path) && !Auth.Session.IsLoggedIn)

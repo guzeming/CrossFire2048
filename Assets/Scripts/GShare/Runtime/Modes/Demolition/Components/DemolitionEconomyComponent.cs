@@ -76,11 +76,16 @@ namespace OperationBlacktide.Shared.Modes.Demolition
         }
         static Weapon Weapon(string id)
         {
+            return new Weapon(id, CreateWeaponInfo(id));
+        }
+        // Shared by the authoritative weapon factory and the lobby assistant's mode-specific reference data.
+        public static WeaponInfo CreateWeaponInfo(string id)
+        {
             bool rifle = id.Contains("_rif_"), deagle = id.Contains("deagle"), glock = id.Contains("glock");
-            return new Weapon(id, new WeaponInfo { id = id, modelId = id, cycleTime = rifle ? .1f : .3f,
+            return new WeaponInfo { id = id, modelId = id, cycleTime = rifle ? .1f : .3f,
                 automatic = true, damage = deagle ? 50 : rifle ? 30 : 22, range = 80, rangeModifier = 1,
                 magazineSize = rifle && id.Contains("ak47") ? 30 : rifle || glock ? 20 : deagle ? 7 : 12,
-                reserveAmmo = rifle ? 90 : 60, reloadDuration = 2.4f });
+                reserveAmmo = rifle ? 90 : 60, reloadDuration = 2.4f };
         }
     }
 }

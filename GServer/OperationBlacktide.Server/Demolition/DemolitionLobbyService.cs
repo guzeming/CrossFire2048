@@ -1,3 +1,4 @@
+using OperationBlacktide.Shared.Battle;
 using OperationBlacktide.Shared.Modes.Demolition;
 using System.Security.Cryptography;
 
@@ -6,7 +7,7 @@ namespace OperationBlacktide.Server.Demolition;
 public enum AllocationState { Starting, Ready, Completed, Failed }
 public interface IDemolitionAllocator : IDisposable
 {
-    int Start(string id, MatchSeat[] seats);
+    int Start(string id, MatchSeat[] seats, string mapId);
     AllocationState Status(string id);
     string Result(string id);
     DemolitionResult Outcome(string id);
@@ -28,19 +29,21 @@ public sealed class DemolitionLobbyService : IDisposable
         public string Code = "", Leader = "";
         public List<string> Users = new();
         public bool Queued, AllowAI;
+        public string[] MapIds = { MapCatalog.Default };
         public double Since;
     }
     sealed class Room
     {
         public string Code = "", Name = "", Host = "", Match = "";
         public bool Private, AllowAI;
+        public string[] MapIds = { MapCatalog.Default };
         public byte[] Salt = Array.Empty<byte>(), Password = Array.Empty<byte>();
         public List<string> Users = new();
         public double StartAt = -1;
     }
     sealed class Match
     {
-        public string Id = "", Room = "";
+        public string Id = "", Room = "", MapId = MapCatalog.Default;
         public int Port;
         public double Since;
         public MatchSeat[] Seats = Array.Empty<MatchSeat>();
@@ -73,7 +76,7 @@ public sealed class DemolitionLobbyService : IDisposable
             user.Online = true;
             string error = "";
             try { Execute(user, request, now); }
-            catch (InvalidOperationException e) { error = e.Message; }
+            catch (Exception e) when (e is InvalidOperationException || e is ArgumentException) { error = e.Message; }
             var result = View(user, now);
             result.RequestId = request.RequestId; result.Success = error.Length == 0;
             result.Message = error.Length > 0 ? error : user.Notice; user.Notice = "";
@@ -81,6 +84,15 @@ public sealed class DemolitionLobbyService : IDisposable
         }
     }
     static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    public string[] PartyChatMembers(string userId)
+    {
+        lock (gate)
+        {
+            if (!users.TryGetValue(userId, out var user) || user.Party.Length == 0 || !parties.TryGetValue(user.Party, out var party))
+                return Array.Empty<string>();
+            return party.Users.ToArray();
+        }
+    }
     static string Short(string value, int max) => (value ?? "").Trim().Substring(0, Math.Min((value ?? "").Trim().Length, max));
     string Code() { string value; do value = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(); while (rooms.ContainsKey(value) || parties.ContainsKey(value)); return value; }
     Party OwnParty(Member u)
@@ -124,12 +136,14 @@ public sealed class DemolitionLobbyService : IDisposable
                 Require(u.Room.Length == 0, "请先离开自定义房间");
                 var party = OwnParty(u); Require(party.Leader == u.Id, "只有队长可以开始匹配");
                 Require(!party.Queued && party.Users.All(id => users[id].Online && users[id].Match.Length == 0), "队员离线或正在匹配/对局");
+                party.MapIds = MapCatalog.Normalize(r.MapIds);
                 party.AllowAI = r.AllowAI; party.Since = now; party.Queued = true;
                 foreach (string id in party.Users) users[id].Notice = r.AllowAI ? "已开启 AI 补齐；30 秒后自动开局" : "正在匹配真人";
                 break;
             case LobbyAction.CancelQueue: if (u.Party.Length > 0) Cancel(parties[u.Party]); break;
             case LobbyAction.CreateRoom:
                 Require(u.Room.Length == 0 && (u.Party.Length == 0 || parties[u.Party].Users.Count == 1), "请先离开当前房间或多人队伍");
+                MapCatalog.Normalize(r.MapIds);
                 LeaveParty(u);
                 var room = new Room { Code = Code(), Host = u.Id }; Configure(room, r); room.Users.Add(u.Id); rooms.Add(room.Code, room);
                 u.Room = room.Code; u.Team = 0; u.Ready = false; break;
@@ -168,6 +182,7 @@ public sealed class DemolitionLobbyService : IDisposable
     void Configure(Room room, DemolitionRequest r)
     {
         Require((r.Password ?? "").Length <= 32, "密码最多 32 字符");
+        room.MapIds = MapCatalog.Normalize(r.MapIds ?? room.MapIds);
         room.Name = Short(r.Name, 24); if (room.Name.Length == 0) room.Name = "5v5 爆破房间";
         room.Private = r.IsPrivate; room.AllowAI = r.AllowAI;
         if (room.Salt.Length == 0 || r.ChangePassword)
@@ -223,7 +238,7 @@ public sealed class DemolitionLobbyService : IDisposable
                 }
                 var humans=confirm.Parties.SelectMany(x=>x.party.Users.Select(id=>(users[id],x.team))).ToList();
                 foreach(var x in humans)x.Item1.Pending="";
-                confirmations.Remove(confirm.Id);Launch(humans,"",now);
+                confirmations.Remove(confirm.Id);Launch(humans,"",now, MapCatalog.Common(confirm.Parties.Select(x => x.party.MapIds)));
             }
             foreach (var u in users.Values.Where(u => !u.Online && u.Match.Length == 0 && now - u.OfflineAt > 180).ToArray())
             { LeaveParty(u); LeaveRoom(u); users.Remove(u.Id); }
@@ -247,7 +262,7 @@ public sealed class DemolitionLobbyService : IDisposable
             {
                 r.StartAt = -1;
                 if (!r.Users.All(id => users[id].Ready && users[id].Online)) continue;
-                Launch(r.Users.Select(id => (users[id], users[id].Team)).ToList(), r.Code, now);
+                Launch(r.Users.Select(id => (users[id], users[id].Team)).ToList(), r.Code, now, r.MapIds);
             }
             // Bound work per tick. Every selected party remains intact; 6x6 DP caps the search space.
             for (int attempt = 0; attempt < 8; attempt++)
@@ -272,7 +287,7 @@ public sealed class DemolitionLobbyService : IDisposable
                     {users[id].Pending=confirm.Id;if(x.party.AllowAI)confirm.Accepted.Add(id);}
                     confirmations.Add(confirm.Id,confirm);
                 }
-                else Launch(seats, "", now);
+                else Launch(seats, "", now, MapCatalog.Common(selected.Select(x => x.party.MapIds)));
             }
         }
     }
@@ -294,10 +309,13 @@ public sealed class DemolitionLobbyService : IDisposable
         return a.Length==0||b.Length==0?double.MaxValue:Math.Abs(a.Average()-b.Average())+.25*Math.Abs(a.Max()-b.Max());
     }
     List<(Party party, int team)> Pack(Party anchor, Party[] queue, bool aiOnly, double now)
+        => anchor.MapIds.Select(mapId => PackForMap(anchor, queue, aiOnly, now, mapId))
+            .OrderByDescending(x => x.Sum(p => p.party.Users.Count)).ThenBy(Balance).First();
+    List<(Party party, int team)> PackForMap(Party anchor, Party[] queue, bool aiOnly, double now, string mapId)
     {
         var dp = new Dictionary<(int a, int b), List<(Party, int)>> { [(anchor.Users.Count, 0)] = new() { (anchor, 0) } };
         double tolerance=Math.Min(3000,250+Math.Max(0,now-anchor.Since)*10);
-        foreach (var p in queue.Where(p => p != anchor && (!aiOnly || p.AllowAI) && Math.Abs(PartySkill(p)-PartySkill(anchor))<=tolerance)
+        foreach (var p in queue.Where(p => p != anchor && p.MapIds.Contains(mapId) && (!aiOnly || p.AllowAI) && Math.Abs(PartySkill(p)-PartySkill(anchor))<=tolerance)
             .OrderByDescending(p=>p.Users.Count==anchor.Users.Count).ThenBy(p=>p.Since).Take(100))
         {
             foreach (var entry in dp.ToArray())
@@ -312,9 +330,10 @@ public sealed class DemolitionLobbyService : IDisposable
         }
         return dp.OrderByDescending(x => x.Key.a + x.Key.b).ThenBy(x => Math.Abs(x.Key.a - x.Key.b)).First().Value;
     }
-    void Launch(List<(Member user, int team)> humans, string room, double now)
+    void Launch(List<(Member user, int team)> humans, string room, double now, string[] pool)
     {
         string id = Guid.NewGuid().ToString("N");
+        string mapId = MapCatalog.Choose(pool, RandomNumberGenerator.GetInt32);
         int flip = room.Length == 0 ? RandomNumberGenerator.GetInt32(2) : 0;
         var seats = humans.Select((x, i) => new MatchSeat { Id = i + 1, UserId = x.user.Id, Name = x.user.Name, Team = x.team ^ flip }).ToList();
         for (int team = 0; team < 2; team++)
@@ -325,7 +344,7 @@ public sealed class DemolitionLobbyService : IDisposable
             }
         try
         {
-            var match = new Match { Id = id, Room = room, Seats = seats.ToArray(), Since = now, Port = allocator.Start(id, seats.ToArray()) };
+            var match = new Match { Id = id, Room = room, MapId = mapId, Seats = seats.ToArray(), Since = now, Port = allocator.Start(id, seats.ToArray(), mapId) };
             matches.Add(id, match);
             foreach (var x in humans) x.user.Match = id;
             if (room.Length > 0) rooms[room].Match = id;
@@ -340,7 +359,7 @@ public sealed class DemolitionLobbyService : IDisposable
     LobbyMember MemberView(Member u) => new() { UserId = u.Id, Name = u.Name, Team = u.Team, Ready = u.Ready, Online = u.Online };
     RoomView RoomView(Room r, double now, bool detail) => new()
     {
-        Code = r.Code, Name = r.Name, HostId = r.Host, IsPrivate = r.Private, HasPassword = r.Password.Length > 0, AllowAI = r.AllowAI,
+        MapIds = (string[])r.MapIds.Clone(), Code = r.Code, Name = r.Name, HostId = r.Host, IsPrivate = r.Private, HasPassword = r.Password.Length > 0, AllowAI = r.AllowAI,
         Started = r.Match.Length > 0, StartsIn = r.StartAt >= 0 ? (float)Math.Max(0, r.StartAt - now) : -1,
         Members = r.Users.Select(id => detail ? MemberView(users[id]) : new LobbyMember { Team = users[id].Team }).ToArray()
     };
@@ -349,7 +368,7 @@ public sealed class DemolitionLobbyService : IDisposable
         var v = new DemolitionResponse();
         if (u.Party.Length > 0)
         {
-            var p = parties[u.Party]; v.PartyCode = p.Code; v.LeaderId = p.Leader; v.AllowAI = p.AllowAI;
+            var p = parties[u.Party]; v.PartyCode = p.Code; v.LeaderId = p.Leader; v.AllowAI = p.AllowAI; v.MapIds = (string[])p.MapIds.Clone();
             v.Party = p.Users.Select(id => MemberView(users[id])).ToArray();
             if (p.Queued) { v.Phase = LobbyPhase.Queued; v.WaitSeconds = (float)Math.Max(0, now - p.Since); }
         }
@@ -360,7 +379,7 @@ public sealed class DemolitionLobbyService : IDisposable
         if (u.Match.Length > 0 && matches.TryGetValue(u.Match, out var m))
         {
             v.Phase = m.State == AllocationState.Starting ? LobbyPhase.Allocating : LobbyPhase.Loading;
-            if (m.State == AllocationState.Ready) v.Match = new MatchAssignment { MatchId = m.Id, Port = m.Port, Seats = m.Seats,
+            if (m.State == AllocationState.Ready) v.Match = new MatchAssignment { MatchId = m.Id, MapId = m.MapId, Port = m.Port, Seats = m.Seats,
                 HasAI = m.Seats.Any(s => s.IsBot), Ticket = DemolitionTicket.Issue(key, m.Id, u.Id, DateTimeOffset.UtcNow.ToUnixTimeSeconds()) };
         }
         return v;

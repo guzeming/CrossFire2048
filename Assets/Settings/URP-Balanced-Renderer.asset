@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7acd73256989ba64482383e820f7e877, type: 3}
   m_Name: Black Gold / Glass backdrop
   m_EditorClassIdentifier: 
-  m_Active: 1
+  m_Active: 0
 --- !u!114 &-1991494278178473354
 MonoBehaviour:
   m_ObjectHideFlags: 0

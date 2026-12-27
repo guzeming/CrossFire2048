@@ -230,7 +230,7 @@ static class Tests
     sealed class Allocator : IDemolitionAllocator
     {
         public readonly Dictionary<string, MatchSeat[]> Matches = new(); public bool Done;
-        public int Start(string id, MatchSeat[] seats) { Matches.Add(id,seats); return 7779; }
+        public int Start(string id, MatchSeat[] seats, string mapId) { Matches.Add(id,seats); return 7779; }
         public AllocationState Status(string id) => Done ? AllocationState.Completed : AllocationState.Ready;
         public string Result(string id) => "done";
         public DemolitionResult Outcome(string id) => new();

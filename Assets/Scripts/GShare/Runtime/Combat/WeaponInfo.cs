@@ -6,6 +6,8 @@ namespace OperationBlacktide.Shared.Combat
     [Serializable]
     public class WeaponInfo
     {
+        // Stable, table-local numeric key; id remains the engine resource identifier.
+        public int configId = 1;
         public string id, modelId;
         public float cycleTime, range, damage, rangeModifier;
         public bool automatic = true, silenced;
@@ -15,13 +17,14 @@ namespace OperationBlacktide.Shared.Combat
         public float reloadDuration = 2.5f;
 
         public WeaponInfo Copy() => new WeaponInfo {
-            id = id, modelId = modelId, cycleTime = cycleTime, range = range, damage = damage, rangeModifier = rangeModifier,
+            configId = configId, id = id, modelId = modelId, cycleTime = cycleTime, range = range, damage = damage, rangeModifier = rangeModifier,
             automatic = automatic, silenced = silenced, pelletCount = pelletCount, spreadAngle = spreadAngle,
             magazineSize = magazineSize, reserveAmmo = reserveAmmo, reloadDuration = reloadDuration
         };
 
         public void Validate()
         {
+            if (configId < 1) throw new ArgumentException("Weapon configId must start at 1.");
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Weapon id is required.");
             if (!Finite(cycleTime) || cycleTime < .02f || !Finite(reloadDuration) || reloadDuration < .1f ||
                 magazineSize < 1 || reserveAmmo < 0 || pelletCount < 1 || !Finite(range) || range < 0 ||

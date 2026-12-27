@@ -53,4 +53,4 @@ MonoBehaviour:
   isModal: 0
   font: {fileID: 12800000, guid: c664dcecffa682e419afe6b58da67cce, type: 3}
   displayFont: {fileID: 12800000, guid: 5b5de01843d9da646ba3ed8451ba231a, type: 3}
-  mapPreview: {fileID: 2800000, guid: cff772a03728ef04b916b52364745641, type: 3}
+  mapPreview: {fileID: 2800000, guid: b87a691aedd1368419ad5b50c8a03e94, type: 3}

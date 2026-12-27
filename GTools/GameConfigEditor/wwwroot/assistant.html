@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>niko · 助手知识工作台</title><link rel="stylesheet" href="assistant.css?v=1"></head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/">B<span>BLACKTIDE<small>配置工作台</small></span></a>
+    <div class="section-label">AI ASSISTANT</div>
+    <nav aria-label="助手配置">
+      <button data-tab="knowledge" class="active"><span>01</span>文字知识<span id="guide-count" class="nav-count">—</span></button>
+      <button data-tab="sources"><span>02</span>游戏数值<span id="derived-count" class="nav-count">—</span></button>
+      <button data-tab="state"><span>03</span>状态来源</button>
+      <button data-tab="preview"><span>04</span>试问助手<span class="nav-count">↗</span></button>
+    </nav>
+    <a class="back" href="/">← 武器与玩法数据表</a>
+    <div class="local"><i></i> 本地离线工作台<small id="model-name">正在读取模型配置…</small></div>
+  </aside>
+  <main>
+    <header><div><div class="eyebrow">NIKO / KNOWLEDGE STUDIO</div><h1>让niko了解你的游戏<span class="pill">知识配置</span></h1><p>编辑游戏资料，关联真实数值，检查助手会怎样回答。</p></div><div class="actions"><button id="reload">重新加载</button><button id="download">下载知识 JSON</button><button id="save" class="primary" disabled>保存并导出项目 ↗</button></div></header>
+    <div class="pipeline"><span><b>01</b> 文字资料</span><em>＋</em><span><b>02</b> 游戏配置</span><em>＋</em><span><b>03</b> 本轮状态</span><em>→</em><strong>niko的回答</strong><small>精确问题直接回答 · 对话交给本地模型</small></div>
+    <div id="status" role="status" aria-live="polite">正在读取项目…</div>
+    <section id="knowledge" class="panel">
+      <div class="panel-heading"><div><h2>文字知识</h2><p>玩法、按键与菜单说明。关键词用空格分隔，帮助助手找到对应资料。</p></div><button id="add">＋ 新增知识</button></div>
+      <div class="knowledge-layout">
+        <div class="library"><label class="search"><span>⌕</span><input id="search" type="search" aria-label="搜索知识" placeholder="搜索标题、关键词或正文"></label><div id="fact-list" role="list" aria-label="知识条目"></div></div>
+        <form id="fact-form" class="editor" autocomplete="off"><div class="editor-heading"><span id="fact-badge" class="pill">内置条目</span><button id="delete" type="button" class="quiet">删除条目</button></div>
+          <label>标题<input id="fact-title" required maxlength="80"></label>
+          <div class="two-fields"><label>知识 ID<input id="fact-id" required maxlength="80" pattern="[a-z][a-z0-9._\-]{0,79}"></label><label>资料来源<input id="fact-source" required maxlength="240"></label></div>
+          <label>检索关键词<input id="fact-keywords" required maxlength="400" placeholder="例如：训练场 进入 入口"></label>
+          <label>告诉助手的内容<textarea id="fact-text" required maxlength="2500" rows="9"></textarea><span class="field-hint"><span id="char-count">0 / 2500</span>保存的是助手资料；实际玩法由游戏代码和数值表决定。</span></label>
+          <div class="editor-bottom"><span id="fact-note"></span><button id="try-fact" type="button">用这条资料试问 ↗</button></div>
+        </form>
+      </div>
+      <p class="footnote">源文件 GConfig/AssistantGuide.json → 导出 Assets/Resources/Config/AssistantGuide.json。内置 ID 固定，可修改内容；新增条目可删除。</p>
+    </section>
+    <section id="sources" class="panel" hidden>
+      <div class="panel-heading"><div><h2>游戏数值与目录</h2><p>以下是助手实际读取的资料。武器和补给跟随游戏数据表；爆破武器仍由共享代码定义。</p></div><a class="button" href="/">编辑武器 / 玩法表 ↗</a></div>
+      <details class="rules-box" open><summary>爆破回合与经济参数 <span>可编辑 · 会影响实际玩法</span></summary><div id="rules-fields" class="rule-grid"></div><p class="footnote">保存并导出到 GConfig/DemolitionRules.json 与 Unity 同名资源；新对局生效，联机两端需使用一致配置。半场固定为 12 回合。</p></details>
+      <label class="search wide"><span>⌕</span><input id="source-search" type="search" aria-label="搜索游戏数值" placeholder="搜索武器、模式或来源，例如 AK-47"></label>
+      <div id="source-list" class="source-grid"></div>
+    </section>
+    <section id="state" class="panel" hidden>
+      <div class="panel-heading"><div><h2>游戏状态从哪里来</h2><p>游戏每轮对话传入当前页面、配装和队伍。下面的值仅用于网页试问，不会修改玩家存档。</p></div><span class="pill amber">示例状态 · 未连接游戏</span></div>
+      <div id="state-fields" class="state-grid"></div>
+      <p class="footnote">大厅监听期间约每 0.5 秒更新状态；队伍数据超过 5 秒未更新则按未知处理。目前没有接入实时血量、敌人位置、对局背包或战绩。</p>
+    </section>
+    <section id="preview" class="panel" hidden>
+      <div class="panel-heading"><div><h2>试问助手</h2><p>使用当前草稿与示例状态，运行与离线助手相同的资料回答和检索逻辑。</p></div><button id="edit-state">调整示例状态 ↗</button></div>
+      <form id="question-form" class="question-box"><input id="question" aria-label="试问内容" maxlength="500" required placeholder="试试：爆破模式 AK-47 的伤害是多少？"><button id="ask" class="primary">检查回答 ↗</button></form>
+      <div class="examples"><button data-question="怎么进入训练场">怎么进入训练场</button><button data-question="爆破模式 AK-47 的伤害是多少">爆破 AK-47 伤害</button><button data-question="拆弹有拆弹器和没拆弹器要几秒">拆弹时间</button><button data-question="我现在选的角色是什么">当前角色</button></div>
+      <div class="answer-card"><div><span class="avatar">n</span><strong>niko</strong><span id="answer-source" class="pill">等待试问</span></div><p id="answer">输入问题，查看助手能否找到答案。</p><small id="preview-note">页面不启动语音或大模型；对需要生成的回复，会展示即将提供给模型的资料。</small></div>
+      <h3>检索命中的资料 <small>最多 5 条；精确状态与规则问题可直接读取对应字段</small></h3><div id="matches" class="source-grid"></div>
+      <details class="prompt-box"><summary>查看传给模型的完整提示词</summary><pre id="prompt"></pre></details>
+    </section>
+    <details class="runtime-note"><summary>模型与回答约束 · 运行时只读</summary><p>Qwen2.5-1.5B-Instruct Q4_K_M。这里管理每轮提供给助手的知识，不涉及重新训练模型。</p><p id="persona"></p></details>
+    <footer>保存后，Unity 编辑器完成资源导入即可在新一轮对话读取资料；已经打包的客户端需重新构建发布。</footer>
+  </main>
+  <script src="assistant.js?v=1"></script>
+</body></html>

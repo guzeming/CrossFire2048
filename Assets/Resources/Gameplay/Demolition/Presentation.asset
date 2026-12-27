@@ -27,6 +27,6 @@ MonoBehaviour:
   urgentBeep: {fileID: 8300000, guid: d6c7967148f3ff346a80e1b7ac4f3650, type: 3}
   explode: {fileID: 8300000, guid: 79d87375012c9314f8742e4a4fd2c576, type: 3}
   groundEuler: {x: -90, y: 0, z: 0}
-  worldScale: {x: 99.453735, y: 99.45363, z: 99.45362}
+  worldScale: {x: 95.37075, y: 95.37064, z: 95.370636}
   carryPosition: {x: 0, y: -0.08, z: -0.18}
   carryEuler: {x: 0, y: 0, z: 180}

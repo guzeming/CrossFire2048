@@ -62,7 +62,7 @@ namespace OperationBlacktide.Client.Editor
         private static void ImportPresentationMaterials()
         {
             Directory.CreateDirectory(Art + "/Materials");
-            var background = Texture("HangarBackground_Baked.png", true, false, true);
+            var background = Texture("PrismHangar.png", true, false, true);
             var plate = Material("HangarPlate", "OperationBlacktide/Lobby/HangarPlate");
             plate.SetTexture("_BaseMap", background); plate.SetFloat("_Exposure", 1);
             var ground = Material("ProjectedGround", "OperationBlacktide/Lobby/HangarGround");

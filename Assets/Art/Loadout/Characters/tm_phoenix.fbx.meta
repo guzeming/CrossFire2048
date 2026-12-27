@@ -7,28 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: bare_arm_133
-    second: {fileID: 2100000, guid: def947e65ec07c6468e6dae697b6c2bd, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: glove_fullfinger
-    second: {fileID: 2100000, guid: a48c31a5a08e0a74bae1c1b3afe3526e, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: tm_phoenix_v2_balaclava_varianta
-    second: {fileID: 2100000, guid: b188416b32ec0b342b30ef69ca5d3f21, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: tm_phoenix_v2_body_variante
-    second: {fileID: 2100000, guid: 29888662c034a354eaa24ea1f5239acb, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: tm_phoenix_v2_legs_variantb
-    second: {fileID: 2100000, guid: 1c6bd728b23117444b2be933ca8e2f67, type: 2}
+      name: A4_Palette
+    second: {fileID: 2100000, guid: 98b52c58d4266d143841ad11bfb5ce03, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
@@ -97,7 +77,7 @@ ModelImporter:
   tangentSpace:
     normalSmoothAngle: 60
     normalImportMode: 0
-    tangentImportMode: 3
+    tangentImportMode: 2
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1

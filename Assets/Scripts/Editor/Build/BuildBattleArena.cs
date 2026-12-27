@@ -16,25 +16,31 @@ namespace OperationBlacktide.EditorTools
 {
     public static class BuildBattleArena
     {
-        public const string ServerScene = "Assets/Scenes/BattleServer.unity";
-        public const string MapPrefab = "Assets/Art/Maps/DustII/Prefabs/DustII.prefab";
+        public static string ServerScene => MapCatalog.Get(MapCatalog.Default).ServerScene;
+        public static string MapPrefab => MapCatalog.Get(MapCatalog.Default).PrefabPath;
         public const string ShotMaterialPath = "Assets/Art/Combat/NetworkTracer.mat";
         [MenuItem("Operation Blacktide/Battle/Generate arena scenes")]
         public static void Prepare() { PrepareScenes(true); }
         public static void PrepareArenaOnly() { PrepareScenes(false); }
         private static void PrepareScenes(bool includeDemolition)
         {
+            foreach (var definition in MapCatalog.All) PrepareMap(definition, includeDemolition);
+        }
+        public static void PrepareFiringRange() => PrepareMap(MapCatalog.Get(MapCatalog.FiringRange), true);
+        public static void PrepareAmberSouk() => PrepareMap(MapCatalog.Get(MapCatalog.AmberSouk), true);
+        private static void PrepareMap(MapDefinition definition, bool includeDemolition)
+        {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             Debug.Log("LAUNCHER_PROGRESS 50 准备战斗界面和场景");
             BuildDemolitionUI.Build();
             Debug.Log("LAUNCHER_PROGRESS 55 战斗界面已生成，正在生成客户端场景");
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var map = CreateMap();
-            Vector3[] bombSites = includeDemolition ? BuildDemolitionMap.FindSites(map) : Array.Empty<Vector3>();
+            var map = CreateMap(definition);
+            Vector3[] bombSites = includeDemolition ? BuildDemolitionMap.FindSites(definition.Id) : Array.Empty<Vector3>();
             string[] clientCollision = CollisionSignature(map);
-            Vector3[] spawns = FindSpawns();
+            Vector3[] spawns = FindSpawns(definition);
             float killHeight = map.GetComponentsInChildren<Collider>().Min(c => c.bounds.min.y) - 10;
-            map.AddComponent<ArenaMap>().Configure(spawns, killHeight);
+            map.AddComponent<ArenaMap>().Configure(spawns, killHeight, definition.Id);
             ConfigureLighting();
             var client = new GameObject("Network Battle Arena").AddComponent<BattleArenaClient>();
             client.SetFont(AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/BlacktideUI.ttf"));
@@ -49,63 +55,64 @@ namespace OperationBlacktide.EditorTools
             client.SetShotMaterial(shotMaterial);
             new GameObject("Demolition battle client").AddComponent<OperationBlacktide.Client.Features.Demolition.DemolitionBattleClient>()
                 .Configure(AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/BlacktideUI.ttf"), shotMaterial);
-            EditorSceneManager.SaveScene(scene, GameSceneFlow.BattleScenePath);
+            EditorSceneManager.SaveScene(scene, definition.BattleScene);
             Debug.Log("LAUNCHER_PROGRESS 60 客户端场景已保存，正在生成服务端场景");
             scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            map = CreateMap();
+            map = CreateMap(definition);
             // Preserve the prefab transforms, layers and colliders; the server needs no rendering assets.
             PrefabUtility.UnpackPrefabInstance(map, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             foreach (var renderer in map.GetComponentsInChildren<Renderer>(true)) UnityEngine.Object.DestroyImmediate(renderer);
             foreach (var filter in map.GetComponentsInChildren<MeshFilter>(true)) UnityEngine.Object.DestroyImmediate(filter);
+            foreach (var group in map.GetComponentsInChildren<OperationBlacktide.Client.Gameplay.Cameras.OcclusionGroup>(true))
+                UnityEngine.Object.DestroyImmediate(group);
             if (!clientCollision.SequenceEqual(CollisionSignature(map)))
-                throw new InvalidOperationException("Dust II client/server collision geometry differs.");
-            map.AddComponent<ArenaMap>().Configure(spawns, killHeight);
+                throw new InvalidOperationException("Map client/server collision geometry differs.");
+            map.AddComponent<ArenaMap>().Configure(spawns, killHeight, definition.Id);
             ValidateSpawns(spawns);
             map.AddComponent<BattleServerEntry>();
             Debug.Log("LAUNCHER_PROGRESS 65 服务端碰撞检查完成，正在烘焙导航");
-            BuildBattleNavigation.Bake(map, spawns);
+            BuildBattleNavigation.Bake(map, spawns, definition.Id);
             Debug.Log("LAUNCHER_PROGRESS 70 导航烘焙完成，正在保存场景");
             if (includeDemolition)
             {
-                var demolition = BuildDemolitionMap.Configure(map, bombSites);
+                var demolition = BuildDemolitionMap.Configure(map, bombSites, definition.Id);
                 var attackSpawns = demolition.AttackSpawns; var defendSpawns = demolition.DefendSpawns; var sites = demolition.Sites;
                 var attackYaw = demolition.AttackYaw; var defendYaw = demolition.DefendYaw;
                 var routes = demolition.OpeningRoutes; var holds = demolition.SiteHolds;
-                EditorSceneManager.SaveScene(scene, ServerScene);
-                scene = EditorSceneManager.OpenScene(GameSceneFlow.BattleScenePath);
+                EditorSceneManager.SaveScene(scene, definition.ServerScene);
+                scene = EditorSceneManager.OpenScene(definition.BattleScene);
                 var clientRules = UnityEngine.Object.FindObjectOfType<ArenaMap>().gameObject.AddComponent<DemolitionMap>();
                 clientRules.AttackSpawns = attackSpawns; clientRules.DefendSpawns = defendSpawns; clientRules.Sites = sites;
                 clientRules.AttackYaw = attackYaw; clientRules.DefendYaw = defendYaw;
                 clientRules.OpeningRoutes = routes; clientRules.SiteHolds = holds;
                 EditorSceneManager.SaveScene(scene);
             }
-            else EditorSceneManager.SaveScene(scene, ServerScene);
-            var scenes = EditorBuildSettings.scenes.Where(s => s.path != ServerScene && s.path != GameSceneFlow.BattleScenePath).ToList();
-            scenes.Add(new EditorBuildSettingsScene(GameSceneFlow.BattleScenePath, true)); EditorBuildSettings.scenes = scenes.ToArray();
+            else EditorSceneManager.SaveScene(scene, definition.ServerScene);
+            var scenes = EditorBuildSettings.scenes.Where(s => s.path != definition.ServerScene && s.path != definition.BattleScene).ToList();
+            scenes.Add(new EditorBuildSettingsScene(definition.BattleScene, true)); EditorBuildSettings.scenes = scenes.ToArray();
             AssetDatabase.SaveAssets();
-            Debug.Log("BATTLE_MAP_PASS map=" + BattleProtocol.MapId + " spawns=" + spawns.Length);
+            Debug.Log("BATTLE_MAP_PASS map=" + definition.Id + " spawns=" + spawns.Length);
         }
 
-        private static GameObject CreateMap()
+        private static GameObject CreateMap(MapDefinition definition)
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MapPrefab);
-            if (prefab == null) throw new InvalidOperationException("Dust II prefab is missing: " + MapPrefab);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(definition.PrefabPath);
+            if (prefab == null) throw new InvalidOperationException("Map prefab is missing: " + definition.PrefabPath);
             var map = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             Physics.SyncTransforms();
             return map;
         }
 
-        private static Vector3[] FindSpawns()
+        private static Vector3[] FindSpawns(MapDefinition definition)
         {
-            // Nearby slots make it easy for two test clients to find each other.
             var points = new Vector3[BattleProtocol.MaxPlayers];
-            float[] lanes = { 0, 6, -2, 8, -4, 10, -6, 4 };
+            var authored = BuildDemolitionMap.ArenaSpawns(definition.Id);
             for (int i = 0; i < points.Length; i++)
             {
-                var origin = new Vector3(-10, 5, lanes[i]);
+                var origin = authored[i] + Vector3.up * 2;
                 if (!Physics.Raycast(origin, Vector3.down, out var ground, 15, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                     || ground.normal.y < .85f)
-                    throw new InvalidOperationException("Dust II spawn has no walkable ground: " + i);
+                    throw new InvalidOperationException("Map spawn has no walkable ground: " + i);
                 points[i] = ground.point + Vector3.up * .08f;
             }
             ValidateSpawns(points);
@@ -131,10 +138,10 @@ namespace OperationBlacktide.EditorTools
                 Vector3 p = points[i];
                 if (Physics.CheckCapsule(p + Vector3.up * .35f, p + Vector3.up * 1.45f, .35f,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                    throw new InvalidOperationException("Dust II spawn is obstructed: " + i + " " + p);
+                    throw new InvalidOperationException("Map spawn is obstructed: " + i + " " + p);
                 if (!Physics.Raycast(p + Vector3.up * .1f, Vector3.down, out var ground, .25f)
                     || ground.normal.y < .85f)
-                    throw new InvalidOperationException("Dust II client/server spawn ground mismatch: " + i);
+                    throw new InvalidOperationException("Map client/server spawn ground mismatch: " + i);
             }
         }
 
@@ -145,29 +152,29 @@ namespace OperationBlacktide.EditorTools
             RenderSettings.ambientEquatorColor = new Color(.32f, .33f, .34f);
             RenderSettings.ambientGroundColor = new Color(.2f, .18f, .15f);
             RenderSettings.fog = false;
-            var light = new GameObject("Dust II Daylight").AddComponent<Light>();
+            var light = new GameObject("Map Daylight").AddComponent<Light>();
             light.type = LightType.Directional; light.intensity = 1.3f;
             light.transform.rotation = Quaternion.Euler(55, -25, 0);
             light.shadows = LightShadows.Soft;
             RenderSettings.sun = light;
         }
         [MenuItem("Operation Blacktide/Battle/Build headless server")]
-        public static void BuildHeadless() { Prepare(); BuildPreparedScenes(new[] { ServerScene }, "BattleServer/Blacktide.BattleServer.exe", false); }
+        public static void BuildHeadless() { Prepare(); BuildPreparedScenes(MapCatalog.All.Select(m => m.ServerScene).ToArray(), "BattleServer/Blacktide.BattleServer.exe", false); }
         [MenuItem("Operation Blacktide/Demolition/Build server")]
-        public static void BuildDemolition() { Prepare(); BuildPreparedScenes(new[] { ServerScene }, "DemolitionServer/Blacktide.DemolitionServer.exe", false); }
-        public static void BuildHeadlessArenaOnly() { PrepareArenaOnly(); BuildPreparedScenes(new[] { ServerScene }, "BattleServer/Blacktide.BattleServer.exe", false); }
+        public static void BuildDemolition() { Prepare(); BuildPreparedScenes(MapCatalog.All.Select(m => m.ServerScene).ToArray(), "DemolitionServer/Blacktide.DemolitionServer.exe", false); }
+        public static void BuildHeadlessArenaOnly() { PrepareArenaOnly(); BuildPreparedScenes(MapCatalog.All.Select(m => m.ServerScene).ToArray(), "BattleServer/Blacktide.BattleServer.exe", false); }
         [MenuItem("Operation Blacktide/Battle/Build client")]
         public static void BuildClient() { Prepare(); BuildPreparedScenes(EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(), "Client/Blacktide.exe", false); }
         public static void BuildClientArenaOnly() { PrepareArenaOnly(); BuildPreparedScenes(EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(), "Client/Blacktide.exe", false); }
         [MenuItem("Operation Blacktide/Battle/Build dedicated server (module required)")]
-        public static void BuildDedicated() { Prepare(); BuildPreparedScenes(new[] { ServerScene }, "BattleServer/Blacktide.BattleServer.exe", true); }
-        public static void BuildDedicatedArenaOnly() { PrepareArenaOnly(); BuildPreparedScenes(new[] { ServerScene }, "BattleServer/Blacktide.BattleServer.exe", true); }
+        public static void BuildDedicated() { Prepare(); BuildPreparedScenes(MapCatalog.All.Select(m => m.ServerScene).ToArray(), "BattleServer/Blacktide.BattleServer.exe", true); }
+        public static void BuildDedicatedArenaOnly() { PrepareArenaOnly(); BuildPreparedScenes(MapCatalog.All.Select(m => m.ServerScene).ToArray(), "BattleServer/Blacktide.BattleServer.exe", true); }
         public static void BuildPreparedScenes(string[] scenes, string relative, bool dedicated, bool reportProgress = true)
         {
             string[] args = Environment.GetCommandLineArgs(); int i = Array.IndexOf(args, "--output-root");
             string output = i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.GetFullPath("Builds");
             var backend = PlayerSettings.GetScriptingBackend(BuildTargetGroup.Standalone);
-            bool server = dedicated || scenes.Contains(ServerScene);
+            bool server = dedicated || MapCatalog.All.Any(map => scenes.Contains(map.ServerScene));
             int quality = QualitySettings.GetQualityLevel();
             var pipeline = GraphicsSettings.defaultRenderPipeline;
             var qualityPipelines = Enumerable.Range(0, QualitySettings.names.Length).Select(QualitySettings.GetRenderPipelineAssetAt).ToArray();

@@ -61,13 +61,19 @@ for m in manifest['materials']:
         'sourceMaterial':m.get('extras',{}).get('vmat',{}).get('Name','')})
 for name, role in texture_roles.items():
     if (source/name).exists(): shutil.copy2(source/name,art/'Textures'/name)
-    with Image.open(art/'Textures'/name) as im: width,height=im.size
+    with Image.open(art/'Textures'/name) as im:
+        width,height=im.size
+        if any(m['color'] == name and m['alphaMode'] in ('MASK', 'BLEND') for m in result['materials']) and 'A' not in im.getbands():
+            raise ValueError(f'Missing source alpha channel: {name}; run GTools/DustII/restore_alpha.py before importing.')
     result['textures'].append({'name':name,'role':role,'width':width,'height':height})
 for chunk in manifest['chunks']: shutil.copy2(source/'UnityExport'/chunk['file'],art/'Models'/chunk['file'])
 (art/'import_manifest.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
 for src,dst in [('BuildDustII.cs',stage/'Assets/Editor/BuildDustII.cs'),
                 ('DustIIEffectCleanup.cs',stage/'Assets/Editor/DustIIEffectCleanup.cs')]:
     shutil.copy2(project/'GTools/DustII'/src,dst)
+geometry_policy = stage/'Assets/Scripts/Editor/Build/DustIIGeometry.cs'
+geometry_policy.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(project/'Assets/Scripts/Editor/Build/DustIIGeometry.cs', geometry_policy)
 viewer = stage/'Assets/Scripts/Development/DustIIViewer.cs'
 viewer.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(project/'Assets/Scripts/GClient/Runtime/Development/DustIIViewer.cs', viewer)

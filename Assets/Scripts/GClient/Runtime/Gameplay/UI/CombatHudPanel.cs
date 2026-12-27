@@ -33,9 +33,11 @@ namespace OperationBlacktide.Client.Gameplay.UI
         private Vector2Int lastScreenSize;
         private int lastSecond = -1;
         private bool wasBlocked;
-        private static readonly Color White = OperationBlacktide.Client.UI.BlackGoldTheme.Text;
-        private static readonly Color Accent = OperationBlacktide.Client.UI.BlackGoldTheme.Gold;
-        private static readonly Color Warning = new Color32(255, 102, 88, 255);
+        private static readonly Color White = BlackGoldTheme.Text;
+        private static readonly Color Warning = BlackGoldTheme.Coral;
+        private HudGlyph healthGlyph, ammoGlyph;
+        private float weaponReveal;
+        private int reloadDecisecond;
 
         protected override void OnOpen(object args)
         {
@@ -45,7 +47,18 @@ namespace OperationBlacktide.Client.Gameplay.UI
             weapon = scene.Player.GetComponent<WeaponController>();
             ammo = weapon != null ? weapon.Ammo : null;
             canvas = GetComponentInParent<Canvas>();
+            foreach (var glyph in safeArea.GetComponentsInChildren<HudGlyph>(true))
+            {
+                if (glyph.Icon == HudGlyph.Shape.Health) healthGlyph = glyph;
+                if (glyph.Icon == HudGlyph.Shape.Armor) glyph.color = BlackGoldTheme.Violet;
+                if (glyph.Icon == HudGlyph.Shape.Ammo) ammoGlyph = glyph;
+            }
+            armorFill.color = armorText.color = BlackGoldTheme.Violet;
+            reserveText.color = BlackGoldTheme.Muted;
+            reloadFill.color = BlackGoldTheme.Mint;
+            if (slotText != null) slotText.color = BlackGoldTheme.Mint;
             if (tacticalHud == null) tacticalHud = CombatTacticalHud.Create(safeArea, healthText.font);
+            tacticalHud.RefreshMap();
             tacticalHud.gameObject.SetActive(true);
             var oldLocation = safeArea.Find("Location");
             if (oldLocation != null) oldLocation.gameObject.SetActive(false);
@@ -87,6 +100,7 @@ namespace OperationBlacktide.Client.Gameplay.UI
             weaponText.text = equipped != null ? equipped.displayName : "未装备武器";
             weaponIcon.sprite = weapon != null ? weapon.HudIcon : null;
             weaponIcon.enabled = weaponIcon.sprite != null;
+            weaponReveal = Time.unscaledTime;
             if (slotText != null) slotText.text = weapon != null ? $"{weapon.Slot}  {WeaponSelection.SlotName(weapon.Slot)}" : "武器";
             RefreshAmmo();
         }
@@ -98,7 +112,9 @@ namespace OperationBlacktide.Client.Gameplay.UI
             float health = vitals != null ? (float)vitals.Health / Mathf.Max(1, vitals.MaxHealth) : 0;
             healthFill.fillAmount = health;
             armorFill.fillAmount = vitals != null ? (float)vitals.Armor / Mathf.Max(1, vitals.MaxArmor) : 0;
-            healthText.color = healthFill.color = health <= .25f ? Warning : White;
+            healthText.color = health <= .25f ? Warning : White;
+            healthFill.color = health <= .25f ? Warning : BlackGoldTheme.Mint;
+            if (healthGlyph != null) healthGlyph.color = healthFill.color;
         }
 
         private void RefreshAmmo()
@@ -106,13 +122,17 @@ namespace OperationBlacktide.Client.Gameplay.UI
             if (ammoNumbers != null) ammoNumbers.SetActive(ammo != null);
             magazineText.text = ammo != null ? ammo.Magazine.ToString("00") : "--";
             reserveText.text = ammo != null ? (ammo.InfiniteReserve ? "∞" : ammo.Reserve.ToString()) : "--";
-            magazineText.color = ammo != null && ammo.IsLow && !ammo.IsReloading ? Warning : White;
+            bool low = ammo != null && ammo.IsLow && ammo.Magazine < ammo.Capacity && !ammo.IsReloading;
+            magazineText.color = low ? Warning : White;
+            if (ammoGlyph != null) ammoGlyph.color = low ? Warning : BlackGoldTheme.Muted;
             ammoFill.fillAmount = ammo != null ? (float)ammo.Magazine / ammo.Capacity : 0;
             ammoFill.color = magazineText.color;
             reloadTrack.SetActive(ammo != null && ammo.IsReloading);
-            ammoStatus.text = ammo == null ? "" : ammo.IsReloading ? (weapon.IsTaser ? "充能中" : "换弹中") :
-                ammo.Magazine == 0 ? "弹匣已空" : ammo.IsLow ? "弹药不足" : "";
-            ammoStatus.color = ammo != null && ammo.IsLow && !ammo.IsReloading ? Warning : Accent;
+            reloadDecisecond = -1;
+            ammoStatus.text = !low ? "" : !ammo.InfiniteReserve && ammo.Reserve == 0 ?
+                (ammo.Magazine == 0 ? "弹药耗尽" : "没有备弹") :
+                ammo.Magazine == 0 ? "弹匣已空   [R] 换弹" : "弹药不足   [R] 换弹";
+            ammoStatus.color = low ? Warning : BlackGoldTheme.Mint;
         }
 
         protected virtual void LateUpdate()
@@ -138,7 +158,22 @@ namespace OperationBlacktide.Client.Gameplay.UI
                 if (sessionCard != null) sessionCard.SetActive(!blocked);
                 wasBlocked = blocked;
             }
-            if (ammo != null && ammo.IsReloading) reloadFill.fillAmount = ammo.ReloadProgress;
+            if (weaponReveal >= 0)
+            {
+                float t = Mathf.Clamp01((Time.unscaledTime - weaponReveal) / .16f);
+                weaponIcon.rectTransform.localScale = Vector3.one * (1 - .12f * (1 - t) * (1 - t));
+                if (t >= 1) weaponReveal = -1;
+            }
+            if (ammo != null && ammo.IsReloading)
+            {
+                reloadFill.fillAmount = ammo.ReloadProgress;
+                int remaining = Mathf.CeilToInt((ammo.ReloadDuration - ammo.ReloadElapsed) * 10);
+                if (remaining != reloadDecisecond)
+                {
+                    reloadDecisecond = remaining;
+                    ammoStatus.text = (weapon.IsTaser ? "充能中  " : "换弹中  ") + (remaining * .1f).ToString("0.0") + "s";
+                }
+            }
             bool showAim = !blocked && Application.isFocused && scene.Player.InputEnabled
                 && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject());
             crosshair.gameObject.SetActive(false);

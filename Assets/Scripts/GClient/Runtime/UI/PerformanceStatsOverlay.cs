@@ -22,7 +22,8 @@ namespace OperationBlacktide.Client.UI
         private double windowStart, processSampleTime, previousCpuSeconds, cpuMilliseconds, gpuMilliseconds;
         private int frames, cpuSamples, gpuSamples;
         private ulong lastTimingTimestamp;
-        private bool frameTimingAvailable;
+        private bool frameTimingAvailable, expanded;
+        private string details, summary;
         public bool IsVisible => content != null && content.activeSelf;
 
         private void OnEnable()
@@ -30,6 +31,9 @@ namespace OperationBlacktide.Client.UI
             DisplaySettings.PerformanceStatsChanged += SetVisible;
             frameTimingAvailable = FrameTimingManager.IsFeatureEnabled();
             deviceText.text = $"{SystemInfo.graphicsDeviceName}  |  显存容量：{(SystemInfo.graphicsMemorySize > 0 ? SystemInfo.graphicsMemorySize + " MB" : "不可用")}";
+            statisticsText.color = BlackGoldTheme.Mint;
+            deviceText.color = BlackGoldTheme.Muted;
+            BlackGoldTheme.SurfaceFor(content.GetComponent<Image>());
             SetVisible(DisplaySettings.PerformanceStatsEnabled);
         }
 
@@ -54,12 +58,30 @@ namespace OperationBlacktide.Client.UI
                 previousCpuSeconds = process.TotalProcessorTime.TotalSeconds;
             }
             catch (Exception exception) when (IsProcessMetricUnavailable(exception)) { ReleaseProcess(); }
-            statisticsText.text = "FPS：采样中\nCPU 进程：采样中\n内存：采样中\nGPU 帧：采样中";
+            details = "FPS：采样中\nCPU 进程：采样中\n内存：采样中\nGPU 帧：采样中";
+            summary = "FPS  ·  采样中     [F10]";
+            SetExpanded(false);
+        }
+
+        // The default strip sits above the navigation, with full device metrics available on demand.
+        private void SetExpanded(bool value)
+        {
+            expanded = value;
+            var card = (RectTransform)content.transform;
+            card.anchoredPosition = new Vector2(-16, value ? -98 : 0);
+            card.sizeDelta = new Vector2(420, value ? 156 : 24);
+            deviceText.gameObject.SetActive(value);
+            statisticsText.rectTransform.anchoredPosition = new Vector2(16, value ? -10 : 0);
+            statisticsText.rectTransform.sizeDelta = new Vector2(388, value ? 116 : 24);
+            statisticsText.fontSize = value ? 19 : 15;
+            statisticsText.alignment = value ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter;
+            statisticsText.text = value ? details : summary;
         }
 
         private void Update()
         {
             if (!IsVisible) return;
+            if (Input.GetKeyDown(KeyCode.F10)) SetExpanded(!expanded);
             frames++;
             if (frameTimingAvailable)
             {
@@ -111,7 +133,15 @@ namespace OperationBlacktide.Client.UI
             graphicsBytes = Profiler.GetAllocatedMemoryForGraphicsDriver();
 #endif
             text.Append("  |  图形分配："); Metric(graphicsBytes > 0 ? graphicsBytes / Megabyte : -1, "F0", " MB");
-            statisticsText.text = text.ToString();
+            details = text.ToString();
+            text.Clear();
+            text.AppendFormat("{0:F0} FPS    /    {1:F1} ms    /    CPU ", frames / elapsed, elapsed * 1000 / frames);
+            Metric(cpuPercent, "F0", "%");
+            text.Append("    /    GPU ");
+            Metric(gpuSamples > 0 ? gpuMilliseconds / gpuSamples : -1, "F1", " ms");
+            text.Append("    [F10]");
+            summary = text.ToString();
+            statisticsText.text = expanded ? details : summary;
         }
 
         private void Metric(double value, string format, string unit)

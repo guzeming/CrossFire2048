@@ -12,9 +12,10 @@ Unity 战术射击项目。仓库名为 `CrossFire2048`，游戏产品名为 `Op
 | --- | --- |
 | [玩法介绍](spec/gameplay-guide.md) | [训练场与战斗表现](spec/gameplay-guide.md#训练场与战斗表现)、[爆破与联机](spec/gameplay-guide.md#爆破与联机玩法)、[当前实现与边界](spec/gameplay-guide.md#当前实现与边界) |
 | [游戏内界面](spec/game-ui-guide.md) | [登录](spec/game-ui-guide.md#账户登录与场景流程)、[大厅与装备](spec/game-ui-guide.md#大厅角色与装备)、[设置与离线助手](spec/game-ui-guide.md#显示设置与离线助手) |
-| [AI 助手模块：小潮](spec/ai-assistant.md) | [语音对话操作](spec/ai-assistant.md#对话操作)、[安装与启用](spec/ai-assistant.md#安装与启用)、[处理架构](spec/ai-assistant.md#处理架构)、[可选组件发布](spec/ai-assistant.md#可选组件发布集成中) |
+| [AI 助手模块：niko](spec/ai-assistant.md) | [语音对话操作](spec/ai-assistant.md#对话操作)、[安装与启用](spec/ai-assistant.md#安装与启用)、[处理架构](spec/ai-assistant.md#处理架构)、[可选组件发布](spec/ai-assistant.md#可选组件发布集成中) |
 | [开发实现与验证细节](spec/development-guide.md) | 组件、场景、资源构建与训练表现的实现细节 |
 | [爆破模式设计](spec/demolition-mode.md) | 规则、协议、组队、进程分配、AI、经济与 C4 |
+| [默认地图 · 琥珀集市](GTools/Maps/AmberSouk/README.md) | 三路布局、草丛判定、A/B 包点、静态路程与 Blender 重建步骤 |
 | [UI 规范](Assets/Scripts/GClient/Runtime/UI/ui-spec.md) / [网络模块](Assets/Scripts/GClient/Runtime/Network/network-spec.md) | 基础设施职责与约定 |
 | [服务端权威迁移规划](spec/server-authority-plan.md) | 后续迁移路线，与当前实现说明对照阅读 |
 | [离线助手开发说明](GTools/LocalAssistant/README.md) | 可选语音组件的安装与打包 |
@@ -66,7 +67,7 @@ git lfs fsck
 dotnet run --project GServer/OperationBlacktide.Server/OperationBlacktide.Server.csproj -- --port 7777
 ```
 
-Windows 也可运行 `GTools/run-server.bat`。默认连接 `127.0.0.1:7777`；每位协作者可启动自己的本机服务端。登录后进入 `LobbyScene`，选择训练场进入 `DustII`；直接打开 `Assets/Scenes/DustII.unity` 可用默认角色本地检查训练场。
+Windows 也可运行 `GTools/run-server.bat`。客户端默认连接 `127.0.0.1:7777`。登录后在大厅右下角选择模式与地图。默认地图为 **琥珀集市**，还可选「测试-靶场」。只勾选一张即可固定地图。直接打开 `Assets/Scenes/AmberSouk.unity` 可在本地查看默认训练场。
 
 上述命令仅启动账号服。测试联机/爆破玩法时，优先使用根目录的 `游戏启动面板.bat` 构建客户端、战斗服并启动整套服务；命令行入口为 `GTools/start-local-server.bat`。客户端、账号服和战斗服应使用同一次源码更新构建，不能混用旧协议产物。构建产物不随 Git 克隆提供，首次构建需要时间。
 
@@ -88,15 +89,22 @@ git lfs fsck
 
 ![Windows 游戏启动面板：游戏、服务与日志入口](ReadMeRes/screenshots/launcher.png)
 
-*2026-10-22 从启动面板自身重新输出的界面图；服务器状态为截图时的本机状态。*
+*这张旧版启动面板截图采集于 2026-10-22，端口和服务器状态仅供历史参考。*
 
 Windows 下双击根目录 **`游戏启动面板.bat`**。首次自动构建，需要 .NET 8 SDK；生成的 `.lnk` 快捷方式只供本机使用。
 
-- **游戏与服务**：启动游戏、多开客户端、开服后进入游戏，管理本地账号服和战斗服。客户端缺失时先构建；多开测试使用不同账号。
+- **游戏与服务**：启动游戏、多开客户端、开服后进入游戏，管理本地账号服和战斗服；“数据配置”区域可打开网页配置工作台或停止配置服务。客户端缺失时先构建；多开测试使用不同账号。
 - **构建与检查**：搜索并运行客户端、服务器构建、目录与程序集检查及日志工具自检。任务串行执行，显示阶段、进度、耗时，支持取消。
 - **路径与目录**：检测 Unity 版本，也可手动指定编辑器；打开项目、构建产物、日志和构建工作目录。
 
-右上角“使用说明”提供操作帮助。日志在 `Logs/Launcher/`，本机 Unity 路径在 `UserSettings/launcher.json`。关闭启动面板后，已启动的游戏和服务继续运行。默认本地账号服 **TCP 7777**、联机测试场 **UDP 7778**；爆破对局另由账号服分配独立进程与端口。端口占用时先确认旧服务状态，启动面板只停止自己登记并核对身份的托管进程。
+右上角“使用说明”提供操作帮助。日志在 `Logs/Launcher/`，本机 Unity 路径在 `UserSettings/launcher.json`。关闭启动面板后，已启动的游戏和服务继续运行。账号服默认使用 **TCP 7777**，联机测试场按地图启动两个战斗进程。
+
+| 联机测试场 | 地图标识 | 默认端口 |
+| --- | --- | --- |
+| 琥珀集市（默认） | `amber-souk-v1` | UDP 7778 |
+| 测试-靶场 | `firing-range-v1` | UDP 7779 |
+
+爆破对局另由账号服逐局分配进程与端口。升级地图后，请用同一版源码重建客户端、战斗服和爆破服，再重启本地服务。启动面板只停止自己登记并核对身份的托管进程。
 
 ## 架构设计
 
@@ -216,7 +224,8 @@ Assets/Scripts/
 GServer/OperationBlacktide.Server/  独立 .NET 账号、大厅与匹配服务
 GTools/
   Launcher/ GameConfigEditor/ LogViewer/  独立开发工具
-  Common/ DustII/                       工程同步工具、地图导入工具
+  Common/ Maps/                         工程同步、地图制作和导入工具
+  DustII/                               旧版地图手动导入工具
   build-*.ps1、verify-architecture.ps1  构建和程序集检查入口
 Tests/
   Core/                       无引擎共享逻辑验证
@@ -282,7 +291,7 @@ git push origin main
 
 `.gitattributes` 会让匹配规则的资源在 `git add` 时自动转成 LFS 指针；`git push` 的 LFS 钩子先上传资源实体，再推送提交。若上传失败，修复原因后重新执行 `git push`，不要跳过 LFS 钩子。团队后续功能开发建议使用分支和合并请求。
 
-当前项目中的已导入资源约 3.05 GiB，首次分享需要上传对应 LFS 对象，协作者首次克隆也需要下载它们。先确认远程仓库的 LFS 存储和下载额度足够。若出现 LFS 下载错误，应先修复下载，再打开 Unity；只拿到代码或 LFS 指针文件不能完整恢复模型和贴图。GitHub 普通 Git 单文件上限为 100 MiB，详见 [GitHub 大文件说明](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)。
+首次分享工程时，需上传当前版本对应的 LFS 对象，协作者首次克隆也需要下载它们。先确认远程仓库的 LFS 存储和下载额度足够。若出现 LFS 下载错误，应先修复下载，再打开 Unity；只拿到代码或 LFS 指针文件不能完整恢复模型和贴图。GitHub 普通 Git 单文件上限为 100 MiB，详见 [GitHub 大文件说明](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)。
 
 原始美术制作工具不是打开项目的前置条件。重建导入资源时才需要额外的原始素材、Blender、Python 和导出工具；相关脚本中的本机工具路径需按各自环境调整。Unity 构建与程序集检查脚本可通过 `-UnityPath` 指定编辑器位置，输出统一留在被忽略的 `.build-check/`。
 
@@ -304,7 +313,11 @@ flowchart LR
     JSON --> Viewer["日志查看器 / 筛选与导出"]
 ```
 
-在根目录运行 `dotnet run --project GTools/GameConfigEditor/GameConfigEditor.csproj`，然后打开本机 `http://127.0.0.1:8094`。保存会校验并导出 Unity 配置；不要直接编辑生成副本，运行中的玩法不会热替换配置。武器资源 ID 与模型、动画绑定仍需分别维护。
+在启动面板的“游戏与服务 → 数据配置”点击“打开网页配置”，面板会自动编译并启动工作台，在浏览器打开 `http://127.0.0.1:8094`；已有本工程服务时直接复用。“构建与检查”页也可搜索“网页数据配置”。关闭网页或面板后服务继续运行，可用“停止配置服务”结束面板启动的进程。日志位于 `Logs/GameConfigEditor`。
+
+命令行入口为 `powershell -ExecutionPolicy Bypass -File GTools/GameConfigEditor/manage.ps1`，追加 `-Target Stop` 可停止服务；仍支持在根目录用 `dotnet run --project GTools/GameConfigEditor/GameConfigEditor.csproj` 手动启动。保存会校验并导出 Unity 配置；不要直接编辑生成副本，运行中的玩法不会热替换配置。武器资源 ID 与模型、动画绑定仍需分别维护。
+
+配置页按“武器表”和“玩法表”组织：`Weapons.json` 集中存放 38 条武器配置（含联机测试步枪），`Modes.json` 集中存放训练场和联机测试场两条玩法配置。列为字段，行为记录，支持单元格编辑、搜索、列排序和 Ctrl+S 保存。表头、ID 和名称列固定；每张表的数字 ID（`configId`）从 1 开始并持久保存，筛选与排序不改变 ID。原字符串 `id` 保留为配置标识。
 
 `GTools/run-log-viewer.bat` 打开日志工具，可按服务、级别、玩家、操作和内容过滤，查看 JSON 或导出。暂停仅停止界面刷新，仍采集日志。服务端记录入场、输入、命中、伤害、死亡及非法输入等事件；历史日志留在本机。
 

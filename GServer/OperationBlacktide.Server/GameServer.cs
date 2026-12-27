@@ -16,7 +16,7 @@ namespace OperationBlacktide.Server
     /// 服务端核心。负责监听 TCP、接受连接、读取消息并分发到账户逻辑，
     /// 同时维护当前连接和登录会话，供命令行调试窗口查询和控制。
     /// </summary>
-    public sealed class GameServer
+    public sealed partial class GameServer
     {
         private readonly int _port;
         private readonly AccountStore _accountStore;
@@ -41,6 +41,8 @@ namespace OperationBlacktide.Server
         public GameServer(int port, string accountFilePath, byte[] battleKey, int battlePort = 7778, string? battleKeyFile = null, string? battleExecutable = null)
         {
             _battleKey = battleKey;
+            if (battlePort < 1 || battlePort > 65535 - MapCatalog.All.Max(m => m.PortOffset))
+                throw new ArgumentOutOfRangeException(nameof(battlePort));
             _battlePort = battlePort;
             _port = port;
             _accountStore = new AccountStore(accountFilePath);
@@ -219,6 +221,9 @@ namespace OperationBlacktide.Server
 
             switch (envelope.Type)
             {
+                case MessageType.ChatSend:
+                    await HandleChatAsync(connection, envelope).ConfigureAwait(false);
+                    break;
                 case MessageType.DemolitionRequest:
                     if (!connection.IsAuthenticated || !_sessions.TryGetValue(connection.UserId, out var active) || !ReferenceEquals(active, connection))
                     { await connection.SendAsync(MessageType.DemolitionResponse, new DemolitionResponse { Success = false, Message = "请先登录" }); break; }
@@ -238,10 +243,17 @@ namespace OperationBlacktide.Server
                         _sessions.TryGetValue(connection.UserId, out var current) && ReferenceEquals(current, connection) &&
                         DateTime.UtcNow >= connection.NextBattleTicketAt;
                     connection.NextBattleTicketAt = DateTime.UtcNow.AddSeconds(2);
+                    string selectedMap = MapCatalog.Default;
+                    string mapError = "";
+                    if (allowed) try {
+                        var join = MessageCodec.DecodePayload<BattleJoinRequest>(envelope);
+                        selectedMap = MapCatalog.Choose(join?.MapIds, System.Security.Cryptography.RandomNumberGenerator.GetInt32);
+                    } catch (Exception e) when (e is ArgumentException || e is System.Text.Json.JsonException) { allowed = false; mapError = "请选择有效地图"; }
                     await connection.SendAsync(MessageType.BattleJoinResponse, new BattleJoinResponse
                     {
-                        Success = allowed, Message = allowed ? "" : "请先登录，或稍后重试", Port = _battlePort,
-                        Ticket = allowed ? BattleTicket.Issue(_battleKey, connection.UserId, connection.Username) : ""
+                        Success = allowed, Message = allowed ? "" : mapError.Length > 0 ? mapError : "请先登录，或稍后重试",
+                        MapId = selectedMap, Port = _battlePort + MapCatalog.Get(selectedMap).PortOffset,
+                        Ticket = allowed ? BattleTicket.Issue(_battleKey, connection.UserId, connection.Username, selectedMap) : ""
                     }).ConfigureAwait(false);
                     ServerLog.Events?.Write(allowed ? "ticket_issued" : "ticket_denied", "arena-1",
                         connection.Username, connection.UserId);
@@ -292,6 +304,11 @@ namespace OperationBlacktide.Server
 
         private async Task HandleLoginAsync(ClientConnection connection, NetworkMessage envelope)
         {
+            if (connection.IsAuthenticated)
+            {
+                await connection.SendAsync(MessageType.LoginResponse, new LoginResponse { Code = AuthResultCode.InvalidFormat, Message = "请先退出当前账号再登录" });
+                return;
+            }
             LoginRequest? request = MessageCodec.DecodePayload<LoginRequest>(envelope);
             if (request == null)
             {

@@ -9,13 +9,14 @@ namespace OperationBlacktide.Client.Features.Demolition
     {
         public static readonly Color Ink = BlackGoldTheme.Ink;
         public static readonly Color Row = BlackGoldTheme.Surface;
-        public static readonly Color Accent = BlackGoldTheme.Gold;
+        public static readonly Color Accent = BlackGoldTheme.Coral;
         public static readonly Color Muted = BlackGoldTheme.Muted;
-        public static readonly Color Blue = new Color32(115,192,220,255);
+        public static readonly Color Blue = BlackGoldTheme.Mint;
+        public static Color Shade(float opacity) => new Color(Ink.r, Ink.g, Ink.b, opacity);
         public static readonly Color White = BlackGoldTheme.Text;
         public static RectTransform Rect(Transform parent, string name, float x, float y, float w, float h)
         {
-            var go = new GameObject(name, typeof(RectTransform)); go.transform.SetParent(parent, false);
+            var go = new GameObject(name, typeof(RectTransform)); go.layer = parent.gameObject.layer; go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>(); rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0,1);
             rt.anchoredPosition = new Vector2(x,-y); rt.sizeDelta = new Vector2(w,h); return rt;
         }
@@ -31,7 +32,8 @@ namespace OperationBlacktide.Client.Features.Demolition
         }
         public static Image Icon(Transform parent,Sprite sprite,float x,float y,float w,float h,Color? tint=null)
         {
-            var image=Fill(parent,x,y,w,h,tint??Color.white);image.sprite=sprite;image.preserveAspect=true;return image;
+            var image=Fill(parent,x,y,w,h,tint??Color.white);image.sprite=sprite;image.preserveAspect=true;
+            image.enabled=sprite!=null;return image;
         }
         public static void Fade(Transform parent,float x,float y,float w,float h,Color from,Color to,bool vertical=false)
         {
@@ -42,9 +44,7 @@ namespace OperationBlacktide.Client.Features.Demolition
         {
             var rt=Rect(parent,text,x,y,w,height);var graphic=rt.gameObject.AddComponent<UIAngledGraphic>();graphic.color=accent?Accent:Row;
             var button=rt.gameObject.AddComponent<Button>();button.targetGraphic=graphic;
-            UISoundFeedback.Attach(button);button.onClick.AddListener(()=>action());
-            var colors=button.colors;colors.normalColor=Color.white;colors.highlightedColor=new Color(1.25f,1.25f,1.25f);
-            colors.pressedColor=new Color(.75f,.75f,.75f);colors.disabledColor=new Color(.45f,.45f,.45f,.55f);colors.fadeDuration=.12f;button.colors=colors;
+            button.onClick.AddListener(()=>action());
             var label=Label(rt,font,text,16,0,w-32,height,20);label.alignment=TextAnchor.MiddleCenter;
             BlackGoldTheme.Style(button,accent);return button;
         }
@@ -55,8 +55,7 @@ namespace OperationBlacktide.Client.Features.Demolition
         }
         public static InputField Input(Transform parent,Font font,string placeholder,float x,float y,float w,bool password=false)
         {
-            var rt=Rect(parent,placeholder,x,y,w,52);var image=rt.gameObject.AddComponent<UIAngledGraphic>();image.color=new Color32(6,10,13,240);
-            Fill(rt,12,50,w-24,2,new Color(1,1,1,.22f));
+            var rt=Rect(parent,placeholder,x,y,w,52);var image=rt.gameObject.AddComponent<UIAngledGraphic>();image.color=Ink;
             var input=rt.gameObject.AddComponent<InputField>();input.targetGraphic=image;
             var text=Label(rt,font,"",18,0,w-36,52,22);text.alignment=TextAnchor.MiddleLeft;
             var hint=Label(rt,font,placeholder,18,0,w-36,52,20);hint.alignment=TextAnchor.MiddleLeft;hint.color=Muted;

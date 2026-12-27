@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using OperationBlacktide.Shared.Combat;
 using OperationBlacktide.Shared.GameLogic;
 using UnityEngine;
@@ -9,40 +8,54 @@ namespace OperationBlacktide.Simulation
     /// <summary>Unity resource adapter for portable JSON authored outside the engine.</summary>
     public static class GameConfig
     {
-        [Serializable] private sealed class Weapons { public WeaponInfo[] weapons; }
-        private static WeaponInfo[] weapons;
+        private static WeaponTable weapons;
+        private static GameLogicTable modes;
         private static string weaponSource;
+        private static string modeSource;
         public static WeaponInfo LoadBattleWeapon()
         {
-            var source = Resources.Load<TextAsset>("Config/BattleWeapon");
-            if (source == null) throw new InvalidOperationException("Missing battle weapon configuration.");
-            var info = JsonUtility.FromJson<WeaponInfo>(source.text); info.Validate(); return info;
+            return (FindWeapon("battle_m4") ?? throw new InvalidOperationException("Missing battle_m4 in weapon table.")).Copy();
         }
         public static GameLogicInfo LoadMode(string id)
         {
-            var source = Resources.Load<TextAsset>("Config/Modes/" + id);
-            if (source == null) throw new InvalidOperationException("Missing gameplay preset: " + id);
-            var info = JsonUtility.FromJson<GameLogicInfo>(source.text); info.Validate(); return info;
+            return LoadModes().Find(id) ?? throw new InvalidOperationException("Missing gameplay preset: " + id);
+        }
+        public static GameLogicInfo LoadMode(int configId)
+        {
+            return LoadModes().Find(configId) ?? throw new InvalidOperationException("Missing gameplay ID: " + configId);
         }
         public static WeaponInfo FindWeapon(string id)
+        {
+            return LoadWeapons().Find(id);
+        }
+        public static WeaponInfo FindWeapon(int configId)
+        {
+            return LoadWeapons().Find(configId);
+        }
+        private static WeaponTable LoadWeapons()
         {
             var source = Resources.Load<TextAsset>("Config/Weapons");
             if (source == null) throw new InvalidOperationException("Missing portable weapon configuration.");
             // Editor imports can replace JSON without a domain reload; new instances use the new data.
             if (weapons == null || weaponSource != source.text)
             {
-                var loaded = JsonUtility.FromJson<Weapons>(source.text)?.weapons;
-                if (loaded == null || loaded.Length == 0) throw new InvalidOperationException("Empty weapon configuration.");
-                var ids = new HashSet<string>();
-                foreach (var weapon in loaded)
-                {
-                    if (weapon == null) throw new InvalidOperationException("Null weapon configuration.");
-                    weapon.Validate();
-                    if (!ids.Add(weapon.id)) throw new InvalidOperationException("Duplicate weapon: " + weapon.id);
-                }
+                var loaded = JsonUtility.FromJson<WeaponTable>(source.text) ?? throw new InvalidOperationException("Empty weapon table.");
+                loaded.Validate();
                 weapons = loaded; weaponSource = source.text;
             }
-            return Array.Find(weapons, w => w.id == id);
+            return weapons;
+        }
+        private static GameLogicTable LoadModes()
+        {
+            var source = Resources.Load<TextAsset>("Config/Modes");
+            if (source == null) throw new InvalidOperationException("Missing gameplay table.");
+            if (modes == null || modeSource != source.text)
+            {
+                var loaded = JsonUtility.FromJson<GameLogicTable>(source.text) ?? throw new InvalidOperationException("Empty gameplay table.");
+                loaded.Validate();
+                modes = loaded; modeSource = source.text;
+            }
+            return modes;
         }
     }
 }

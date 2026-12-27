@@ -146,7 +146,8 @@ internal static class SelfTest
         }
         foreach (var identity in ids)
             Console.WriteLine("STOP_STATUS " + identity.id + " live=" + StatusReader.IsSameProcess(identity.id, identity.time, identity.path));
-        Check(ids.Count == 2 && ids.All(p => !StatusReader.IsSameProcess(p.id, p.time, p.path)), "both managed services exited before the stop command completed");
+        Check(ids.Count == 1 + StatusReader.ArenaByPort.Count && ids.All(p => !StatusReader.IsSameProcess(p.id, p.time, p.path)),
+            "the account server and all managed arenas exited before the stop command completed");
         File.WriteAllText(Path.Combine(directory, "result.txt"), "LAUNCHER_SERVICES_VERIFY_PASS");
         Console.WriteLine("LAUNCHER_SERVICES_VERIFY_PASS " + directory);
     }

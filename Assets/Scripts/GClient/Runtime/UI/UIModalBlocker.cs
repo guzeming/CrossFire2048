@@ -10,7 +10,7 @@ namespace OperationBlacktide.Client.UI
     [RequireComponent(typeof(Image))]
     public sealed class UIModalBlocker : MonoBehaviour
     {
-        private static readonly Color DefaultColor = new Color(0f, 0f, 0f, 0.55f);
+        private static readonly Color DefaultColor = new Color32(6, 10, 25, 169);
 
         [SerializeField] private Image image;
 

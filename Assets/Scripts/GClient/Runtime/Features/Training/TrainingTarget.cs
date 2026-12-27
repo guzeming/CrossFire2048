@@ -21,6 +21,7 @@ namespace OperationBlacktide.Client.Features.Training
         public float Health { get; private set; }
         public override float HealthFraction => Health / maxHealth;
         public override bool IsAlive => Health > 0;
+        public void SetTeam(EquipmentTeam team) => Team = team;
 
         private struct SurfaceColor
         {

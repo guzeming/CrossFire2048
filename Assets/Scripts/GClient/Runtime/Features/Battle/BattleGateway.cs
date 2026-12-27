@@ -22,7 +22,7 @@ namespace OperationBlacktide.Client.Features.Battle
                 SceneManager.GetActiveScene().path != GameSceneFlow.LobbyScenePath) return;
             waiting = true; deadline = Time.unscaledTime + 8;
             UIManager.Instance?.ShowToast("正在连接联机测试场…");
-            try { await client.SendAsync(MessageType.BattleJoinRequest, new BattleJoinRequest()); }
+            try { await client.SendAsync(MessageType.BattleJoinRequest, new BattleJoinRequest { MapIds = Lobby.MapSelection.Selected }); }
             catch (Exception) { waiting = false; UIManager.Instance?.ShowToast("入房请求发送失败"); }
         }
         private void Receive(NetworkMessage message)
@@ -31,7 +31,7 @@ namespace OperationBlacktide.Client.Features.Battle
             waiting = false;
             var response = NetworkMessageCodec.DecodePayload<BattleJoinResponse>(message);
             if (response == null || !response.Success) { UIManager.Instance?.ShowToast(response?.Message ?? "入房失败"); return; }
-            Ticket = response; GameSceneFlow.Instance.EnterBattleArena();
+            Ticket = response; GameSceneFlow.Instance.EnterBattleArena(response.MapId);
         }
         private void Update()
         {

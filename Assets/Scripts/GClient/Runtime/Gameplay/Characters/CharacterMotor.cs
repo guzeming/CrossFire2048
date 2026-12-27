@@ -60,6 +60,16 @@ namespace OperationBlacktide.Client.Gameplay.Characters
         {
             get
             {
+                Vector3 point = ControlAimPoint;
+                return cameraController != null ? cameraController.ApplyAimRecoil(this, point) : point;
+            }
+        }
+
+        // Keep input/orbit anchors separate from the current weapon punch to avoid feedback.
+        public Vector3 ControlAimPoint
+        {
+            get
+            {
                 if (HasOrbitAim) return cameraController.OrbitAimPoint;
                 if (viewCamera == null) return transform.position + transform.forward * 1000f;
                 Ray ray = viewCamera.ScreenPointToRay(AimScreenPosition);

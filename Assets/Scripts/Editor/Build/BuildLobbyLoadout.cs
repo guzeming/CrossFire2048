@@ -34,9 +34,9 @@ namespace OperationBlacktide.Client.Editor
         [Serializable] private class MaterialInfo { public string name, color, normal, orm; }
         [Serializable] private class ClipInfo { public string name; public float first, last; }
         private static Font font;
-        private static readonly Color Ink = new Color32(13, 22, 29, 244);
+        private static readonly Color Ink = BlackGoldTheme.Surface;
         private static readonly Color Accent = BlackGoldTheme.Gold;
-        private static readonly Color Muted = new Color32(169, 182, 191, 255);
+        private static readonly Color Muted = BlackGoldTheme.Muted;
 
         [MenuItem("OperationBlacktide/Lobby/Build Character and Equipment Selection")]
         public static void Build()
@@ -334,7 +334,7 @@ namespace OperationBlacktide.Client.Editor
             view.optionContent = List(detail,"Options",new Vector2(0,62),new Vector2(378,348));
             view.optionTemplate = Row(view.optionContent,"OptionTemplate",370,152,false);
             view.equipButton = Button(detail,"Equip","装备至 CT",new Vector2(0,-171),new Vector2(370,54));
-            view.equipButton.GetComponent<Image>().color = new Color(.34f,.23f,.10f,1);
+            view.equipButton.GetComponent<Image>().color = BlackGoldTheme.Coral;
             view.bothTeamsButton = Button(detail,"EquipBoth","装备至 CT 和 T",new Vector2(0,-229),new Vector2(370,44));
             view.displayButton = Button(detail,"Display","设为大厅展示",new Vector2(-95,-285),new Vector2(180,44));
             view.inspectButton = Button(detail,"Inspect","检视武器",new Vector2(95,-285),new Vector2(180,44));

@@ -22,7 +22,7 @@ Windows 下直接双击项目根目录的 **`游戏启动面板.bat`**。首次�
 
 运行任务时显示当前任务、阶段与已用时间，日志上方的进度条和百分比随实际阶段推进；Unity 编译任务及目录/程序集检查中的可计数工作项按完成数量更新，多步骤任务合并为整体进度。百分比表示阶段完成度，不表示耗时占比；没有新进展时保持当前值，整个任务成功后才显示绿色 100%，失败或取消后保留当时的百分比、结果与耗时。期间锁定工具选择，避免选中的工具与执行中的任务混淆。构建/检查可使用“取消任务”停止本次工具及子进程。Unity 构建和程序集检查使用独立工程，首次运行可能花费数分钟导入资源；统一通过 `GTools/wait-unity-task.ps1` 显示同步、导入、编译、检查等阶段，保留完整日志路径并实时转发通过/失败标记与错误。文件复制失败最多重试一次；长时间没有新日志时会明确显示等待状态，直到完成、超时或取消。
 
-若显示“端口已占用”，请先关闭旧的账号/战斗服务，再通过面板开服。面板仅停止 `data/local-server-processes.json` 中身份匹配的托管进程，不会按端口强制终止未知服务。当前本地服务端口仍为 TCP 7777、UDP 7778。
+若显示“端口已占用”，请先关闭旧的账号或战斗服务，再通过面板开服。面板仅停止 `data/local-server-processes.json` 中身份匹配的托管进程。账号服默认监听 TCP 7777。联机测试场为琥珀集市和测试靶场分别启动一个战斗进程，默认依次监听 UDP 7778、7779。爆破对局由账号服另行分配进程与端口。
 
 面板源码位于 `GTools/Launcher/`，独立于 Unity 游戏程序集。开发检查可运行构建产物 `Blacktide.Launcher.exe --self-test --root <项目目录>`；`--integration-test` 使用临时数据和随机端口测试真实服务启停，`--render-preview <PNG 路径>` 验证界面并输出两页预览。
 
@@ -32,7 +32,7 @@ Windows 下直接双击项目根目录的 **`游戏启动面板.bat`**。首次�
 
 品牌资源位于 `Assets/UI/Art/Branding/`：主 LOGO `BlacktideLogo.png`（登录页）、横版 `BlacktideHorizontal.png`（大厅顶部）、徽章 `BlacktideEmblem.png`（默认应用图标）。原设计板与生成提示词保存在 `ArtSource/UI/Blacktide/`。大厅背景中的旧标识已同步替换。Unity 产品名为 `Operation Blacktide`，包标识为 `com.operationblacktide.game`；代码、编辑器菜单和服务端工程统一使用 `OperationBlacktide`。工作区根目录保持现有路径。
 
-当前工程已包含账户注册登录、登录/大厅 UI、DustII 本地训练场、服务端权威联机测试场及首版爆破模式。客户端、共享逻辑、公共模拟和战斗服已拆分程序集，配套启动面板、配置工具、实时日志和验证入口；大厅另有可选的离线语音助手。联机测试场和爆破模式的已实现能力及当前边界见下文与 `spec/`，后续继续完善完整玩法、联网安全和性能验证。
+当前工程已包含账户注册登录、登录与大厅 UI、本地训练场、服务端权威联机测试场及首版爆破模式。三种玩法默认使用[琥珀集市](../GTools/Maps/AmberSouk/README.md)，也可在大厅选择测试靶场。客户端、共享逻辑、公共模拟和战斗服已拆分程序集，配套启动面板、配置工具、实时日志和验证入口。大厅另有可选的离线语音助手。
 
 ## 项目目录与依赖边界
 
@@ -62,7 +62,8 @@ Assets/Scripts/
 GServer/OperationBlacktide.Server/  独立 .NET 账号、大厅与匹配服务
 GTools/
   Launcher/ GameConfigEditor/ LogViewer/  独立开发工具
-  Common/ DustII/                       工程同步工具、地图导入工具
+  Common/ Maps/                         工程同步、地图制作和导入工具
+  DustII/                               旧版地图手动导入工具
   build-*.ps1、verify-architecture.ps1  构建和程序集检查入口
 Tests/
   Core/                       无引擎共享逻辑验证
@@ -80,7 +81,7 @@ GConfig/                      跨引擎 JSON 配置源
 - `Gameplay` 和 `Content` 不依赖 `Features`；具体功能组合公共能力。账户功能放 `Account`，大厅面板和换装操作放 `Lobby`。
 - 独立演进的组件使用同名文件；紧密相关的小型枚举、DTO 可以放在同一文件。玩法规则放 `Modes/<玩法>`，不混入通用组件。
 - `Blacktide.Editor` 只在编辑器中编译。编辑器同时加载客户端和战斗服；普通客户端构建排除战斗服，服务端构建通过 `BuildPlayerOptions.extraScriptingDefines` 添加 `BLACKTIDE_SERVER` 并排除客户端。专用服务器构建也支持 `UNITY_SERVER`。
-- 战斗服由 `BattleServer.unity` 中的 `BattleServerEntry` 启动，根据命令行选择普通战斗或爆破宿主；服务端构建临时移除客户端渲染管线引用，构建结束后恢复编辑器设置。
+- 战斗服由各地图服务端场景中的 `BattleServerEntry` 启动。普通战斗按 `--map` 选择地图，默认加载 `Assets/Scenes/AmberSoukBattleServer.unity`。爆破宿主读取 `--demolition-manifest` 指定清单中的 `MapId`。服务端构建临时移除客户端渲染管线引用，构建结束后恢复编辑器设置。
 - `Assets/Resources/Gameplay` 保存公共武器、投掷物、动画与视野资源；`Training` 只保留训练玩法专用资源。资源移动必须保留 `.meta` 并更新字符串加载路径。
 - `GTools` 只存放开发工具和命令入口；验证源码放 `Tests`。手写 `.csproj` 必须提交，`bin/obj` 和 Unity 根目录生成的工程文件忽略。
 - Unity 程序集检查和构建通过 `GTools/Common/UnityProject.ps1` 镜像同步到 `.build-check` 内的独立工程，自动清理旧脚本、旧资源和上一套测试驱动，保留 `Library` 缓存；输出与本机数据不提交。
@@ -116,7 +117,7 @@ GConfig/                      跨引擎 JSON 配置源
 
 #### 玩法与权威边界
 
-训练场与联机测试场的战斗服各自创建独立 GameLogic，玩法组成来自 `GConfig/Modes/*.json`。自动重生和补给能力由组件提供；训练场开启无限备弹、无限投掷物和电击枪充能，联机测试场使用有限供给。移除 respawn 组件会关闭自动重生，移除 supply 组件则使用有限供给。规则组件可声明依赖；缺少依赖、重复组件或循环依赖会在启动时失败。
+训练场与联机测试场的战斗服各自创建独立 GameLogic，玩法组成来自 `GConfig/Modes.json` 玩法表。自动重生和补给能力由组件提供；训练场开启无限备弹、无限投掷物和电击枪充能，联机测试场使用有限供给。移除 respawn 组件会关闭自动重生，移除 supply 组件则使用有限供给。规则组件可声明依赖；缺少依赖、重复组件或循环依赖会在启动时失败。
 
 `GameLogic`、`Character`、`Weapon`、`Avatar` 和 `WeaponModel` 构造时可传入额外的 `GameComponent`，统一在 Start 前装配。新增能力通过组件声明依赖并加入宿主，不需要为每种组合派生一套对象类。
 
@@ -128,7 +129,9 @@ GConfig/                      跨引擎 JSON 配置源
 
 #### 配置工作台
 
-在仓库根目录执行：
+启动面板的“游戏与服务 → 数据配置”提供“打开网页配置”“停止配置服务”和“配置文件目录”；“构建与检查”页也可搜索“网页数据配置”。打开时自动编译、在后台启动配置服务并等待网页就绪，然后打开浏览器；同一工程已运行的服务直接复用。端口被其他服务或另一份工程占用时提示错误，不会打开错误工程。关闭面板后配置服务继续运行，使用停止按钮结束面板记录的配置进程，日志保存在 `Logs/GameConfigEditor`。
+
+也可在仓库根目录手动启动：
 
 ```powershell
 dotnet run --project GTools/GameConfigEditor/GameConfigEditor.csproj
@@ -136,8 +139,11 @@ dotnet run --project GTools/GameConfigEditor/GameConfigEditor.csproj
 
 打开 `http://127.0.0.1:8094`，编辑武器参数、联机武器参数和训练/联机玩法组件及补给策略。工具不启动 Unity；保存时校验参数与重复 ID，并检测外部文件修改，保存公共源文件后导出到 `Assets/Resources/Config`。也可从 Unity 菜单 `OperationBlacktide > Configuration > Import Portable Config` 导入。运行中的配置不会热替换，请停止并重新进入玩法。已导入武器的 ID 保持稳定，新增武器还需要维护模型与动画资源映射。
 
-- `GConfig/Weapons.json` 是训练武器数值的编辑入口；`Assets/Art/Combat/weapon_data.json` 保留为美术导入原始数据。
-- `GConfig/BattleWeapon.json` 保留联机测试场原有的 30 发、90 备弹、25 伤害和 2.4 秒换弹配置，与训练武器平衡配置分开。
+- 工作台只有“武器表”和“玩法表”两个入口，分别对应 `GConfig/Weapons.json` 的 `weapons` 数组和 `GConfig/Modes.json` 的 `modes` 数组。同类记录集中存储，不再为单条武器或玩法配置拆分 JSON 文件。
+- 武器表包含原有 37 条武器和 ID 38 的联机测试步枪（`battle_m4`）；`Assets/Art/Combat/weapon_data.json` 保留为美术导入原始数据。
+- 工作台所有数据表采用横向字段、纵向记录的单元格编辑方式；表头、ID 和名称列固定，支持搜索、点击列头排序、Enter/Shift+Enter 上下移动、Escape 恢复当前单元格和 Ctrl+S 保存。修改高亮显示，空白或越界数值会阻止保存。
+- `configId` 是各表独立的正整数主键，初始从 1 开始，写入源文件及导出副本。已有 ID 不因搜索、排序或保存而改变；服务端拒绝缺失、重复或重新分配 ID。字符串 `id` 继续作为稳定的配置标识。运行时可通过 `GameConfig.FindWeapon(int configId)`、`GameConfig.LoadMode(int configId)` 或原字符串入口查找记录。
+- 玩法表中训练场为 ID 1（`training`），联机测试场为 ID 2（`battle`）。联机武器在武器表中保留独立数值记录：30 发、90 备弹、25 伤害和 2.4 秒换弹。
 - `Assets/Resources/Config` 是 Unity 导入副本，需要随构建提交；不要直接编辑生成副本。
 - 资源 ID 与 Unity 资源绑定分开。Unreal 接入时需先选定并验证 C# 运行时集成方案，再复用共享 C#，新增资源、物理、导航和表现适配；当前尚未实现或验证 Unreal 适配器。
 - Avatar/WeaponModel 的现有模型组件仍为 Unity 实现。引擎独立配置工具并不意味着材质、动画、物理行为已经实现跨引擎等价。
@@ -184,16 +190,23 @@ CoreValidation 不依赖 Unity，覆盖组件生命周期、配置校验、武�
 
 `dotnet run --project Tests/Integration/OperationBlacktide.BattleTests -c Release -- . --bots` 验证构建后的无窗口人机对战，省略 `--bots` 保持原有双客户端回归；支持 `--server <exe>` 和 `--account <dll>` 指定隔离产物。
 
-1. 关闭之前启动的旧账号服，双击 `GTools/start-local-server.bat`。它启动账号服 TCP 7777、战斗服 UDP 7778，并打开日志查看器。首次没有战斗服产物时会自动构建；改动服务端代码后用 `start-local-server.bat -Rebuild`。
-2. 在 Unity 或客户端登录，大厅选择“联机测试场”再进入 **沙 2（Dust II）**。使用两个不同账号测试；两名玩家出生在附近的同一条通道，左上角显示地图名和房间人数。WASD 移动、鼠标瞄准/左键射击、R 换弹、Shift 冲刺、Space 跳跃、Esc 返回。
+1. 关闭旧服务，双击 `GTools/start-local-server.bat` 启动账号服、两张地图的战斗服和日志查看器。首次缺少战斗服产物时会自动构建。改动战斗服代码后用 `GTools/start-local-server.bat -Rebuild`。
+2. 用两个不同账号登录，在大厅选择「联机测试场」，双方均只勾选 **琥珀集市**。多选时账号服会分别为每个入场请求选图，可能进入不同服务器。琥珀集市的八个竞技席位交替分配到南北两侧，两队各四个出生位，Z 坐标分别为 −47 和 47 米。WASD 移动、鼠标瞄准、左键射击、R 换弹、Shift 冲刺、Space 跳跃、Esc 返回。
 3. 日志工具可按服务、级别、玩家名/User ID、操作和内容筛选。暂停只暂停显示；仍会采集。支持自动滚动、查看详细 JSON 和导出筛选结果。
 4. 双击 `GTools/stop-local-server.bat` 停止这套启动器管理的服务器；日志保留。单独打开工具用 `GTools/run-log-viewer.bat`。
 
 日志位于 `Logs/Server/*.jsonl`，账号和战斗进程各写各的文件，每 10 MiB 滚动。战斗记录入房/离开、移动状态变化、跳跃请求、开火、换弹、命中、受伤、死亡、重生和非法输入；包含玩家、房间、实体、tick、输入序号。异步日志队列与查看器保留条数有上限；密码、会话令牌和入房票据不写入日志。历史日志不自动删除，可归档后清理。
 
-该版本是 P0–P2 的首个可运行纵向闭环：单房间最多 8 人、沙 2 地图、单步枪、有限弹药、60 Hz 权威模拟、20 Hz 快照、预测/校正、100 ms 远端插值和最多 200 ms 射线回滚。初始测试人数是 2 人，8 人仅为配置上限，尚未完成容量压测。账号服只向已登录连接签发 30 秒有效的一次性入房票据；签名密钥位于 `data/battle.key`，不要拷入 Assets 或客户端包。
+每个联机测试场最多 8 人，使用单步枪和有限弹药。战斗服以 60 Hz 模拟、20 Hz 发送快照，支持客户端预测与校正、100 ms 远端插值和最多 200 ms 射线回滚。8 人是配置上限，尚未完成容量压测。账号服只向已登录连接签发 30 秒有效的一次性入房票据。签名密钥位于 `data/battle.key`，不要拷入 Assets 或客户端包。
 
-联机客户端和战斗服场景由同一份 `DustII.prefab` 生成；构建时比对碰撞体并校验全部出生点。战斗服保留地图碰撞，移除地图渲染组件，移动和命中仍由服务端裁决。启动及入房日志记录 `map=dust2-v1`；地图/协议更新后需同时重建客户端和战斗服，再重启服务器。
+地图注册表位于 [MapCatalog.cs](../Assets/Scripts/GShare/Runtime/Battle/MapCatalog.cs)。联机测试场的 UDP 端口等于 `-BattlePort` 基准值加对应的 `PortOffset`。下表按默认基准值 7778 列出，场景文件均位于 `Assets/Scenes/`。
+
+| 地图标识 | 联机测试场 | 训练场景 | 联机与爆破客户端场景 | 战斗服场景 |
+| --- | --- | --- | --- | --- |
+| `amber-souk-v1` | UDP 7778 | `AmberSouk.unity` | `AmberSoukBattleArena.unity` | `AmberSoukBattleServer.unity` |
+| `firing-range-v1` | UDP 7779 | `FiringRange.unity` | `FiringRangeBattleArena.unity` | `FiringRangeBattleServer.unity` |
+
+以琥珀集市为例，联机客户端和战斗服场景均由 `Assets/Art/Maps/AmberSouk/Prefabs/AmberSouk.prefab` 生成。构建时比对碰撞体，校验出生位，烘焙地面导航与雷达。战斗服保留地图碰撞和草丛边界，移除渲染组件，由服务端裁决移动与命中。默认地图的启动及入房日志包含 `map=amber-souk-v1`。地图或协议更新后，用同一版源码重建客户端、账号服、战斗服和爆破服，再重启本地服务。
 
 目前两种服务都只监听回环地址，供同机开发测试。尚未迁移全部武器、近战、投掷物、完整模式或视野信息裁剪，也未实现公网加密通道及账号封禁/踢出到战斗服的实时撤销。联机测试场会同步房间内所有玩家的位置，因此还不能宣称防透视。本地训练不产生联机结算。
 
@@ -362,7 +375,7 @@ NetworkConnected、NetworkDisconnected
 
 登录成功后由 `GameSceneFlow` 异步加载 `Assets/Scenes/LobbyScene.unity`，再打开 `LobbyPanel`。两个场景已加入 Build Settings，登录场景排在第一位。未登录时直接 Play 大厅场景，会自动返回登录场景。
 
-大厅是 3D 场景：中央展示所选角色和主武器，包含平台、地面、环境结构和灯光。拖动中央角色区域可旋转模型。顶部可切换大厅、装备、生涯页签；右下角选择模式，再点击进入游戏。爆破模式已接入 5v5 匹配、自定义房间和可选的三十秒 AI 补齐；联机测试入口连接现有战斗测试场，训练场进入 DustII 本地练习。爆破部署与首版边界见 [spec/demolition-mode.md](demolition-mode.md)。
+大厅中央展示所选角色和主武器，拖动中央区域可旋转模型。顶部可切换大厅、装备、生涯页签。右下角选择模式与地图，再点击进入游戏。只勾选一张地图即可固定地图。多选时，训练由客户端随机抽取，联机测试场按账号服签发的入房票据加载，爆破模式按对局清单加载。爆破部署、组队选图和匹配规则见[爆破模式说明](demolition-mode.md)。
 
 | 资源 | 位置 |
 |------|------|
@@ -455,9 +468,11 @@ Windows 编辑器和 Windows 客户端会在登录成功后记住当前服务器
 
 ## 本地训练实现
 
+默认训练场为 `Assets/Scenes/AmberSouk.unity`，起点取进攻方的首个出生位 (X, Z) = (8, −47)。琥珀集市的街道、浅河和木桥位于同一通行平面，建筑、货箱和高绿篱作为实体掩体。爆破模式的防守方出生位比联机测试场更靠北，坐标见[出生与战术规则](demolition-mode.md#已实现规则)。
+
 训练场相机平滑跟随角色的位置和水平朝向；W/S 沿角色朝向前进、后退，A/D 左右横移。
 按住鼠标中键拖动可调整镜头相对角色的水平偏角和俯仰，松开保留；滚轮调整距离。
-遮挡角色的建筑、高架地面和上层平台整体半透明，镜头保持缩放距离；脚下未遮挡角色的地面保持不透明。鼠标移动调整瞄准，镜头跟转不会自行改变角色的瞄准方向。
+遮挡角色的建筑会整体淡化，镜头保持缩放距离，脚下地面保持不透明。鼠标移动调整瞄准，镜头跟转不会自行改变角色的瞄准方向。
 水平转向使用角色所在高度的参考平面，枪口瞄准与射击使用实际三维命中点；准星扫过墙面或高处物体不会改变镜头角度。
 持枪按住右键（包括狙击开镜）时，镜头暂时保持水平角度，准星进入屏幕外侧 10% 后持续向对应方向平移，越靠边越快，最多每秒 14 米，不受角色跟随半径限制。
 准星移回中央区域后视角停在当前观察位置；松开右键、退出开镜或输入中断后平滑回到角色视角，恢复水平朝向跟随。中键拖动期间暂停边缘平移。
@@ -496,8 +511,8 @@ UI 按钮、返回确认框、失焦与暂停会阻止开火，关闭弹窗后�
 `wearsHelmet` 区分防弹衣与头盔，四肢音色按肉体处理。
 
 环境支持混凝土、金属、金属网/桶、木材/木板、玻璃、瓷砖、泥土、沙地、草地、塑料、纸板、橡胶、布和水。
-Dust II 的 713 个导入材质条目对应 275 个原始 VMAT，映射取自本机 CS2 的 `PhysicsSurfaceProperties`，
-保存在 `Assets/Resources/Combat/ImpactAudio/surfaces.json`；按射线实际命中的三角形选择子材质，相机淡化后的材质也保留分类。
+旧版 Dust II 的 713 个导入材质条目对应 275 个原始 VMAT，映射取自本机 CS2 的 `PhysicsSurfaceProperties`，
+保存在 `Assets/Resources/Combat/ImpactAudio/surfaces.json`。这些数字仅记录旧版材质导入历史。支持子材质的网格按射线实际命中的三角形选择音色，相机淡化后的材质也保留分类。
 新增或只有碰撞体的道具可挂 `ImpactSurface` 手工选材质；未配置/未知材质使用默认命中声。
 命中角色不再放置混凝土弹孔。环境音在命中点空间播放，头部和身体音作为本地射手反馈；同类连续命中随机换样本，
 霰弹同一目标/材质去重，一发最多 4 声并为身体/头部预留名额，24 个声源循环复用。
@@ -548,7 +563,7 @@ Esc 或右上按钮打开居中的训练菜单，包含“继续训练、切换�
 每次脚步和落地接触都探测角色脚下的真实支撑面：短射线保留三角形索引，复用 `ImpactSurfaceResolver` 的
 原始地图材质映射，支持混凝土、木材/木板、金属、金属网、金属桶、玻璃、瓷砖、泥土、沙地、草地、塑料、纸板、橡胶、布和水。
 连续行走跨过材质边界时，下一次脚步立即换音色；角色中心悬在箱沿时会补查胶囊底部四个方向，排除自身和普通触发器。
-沙二运输木箱的 `Wood_Panel`、水果木箱的 `Wood` 已映射到木头脚步，箱顶布料按实际命中表面使用布类声音。
+旧版材质映射示例保留供参考。沙二的运输木箱 `Wood_Panel` 和水果木箱 `Wood` 对应木头脚步，箱顶布料按命中表面使用布类声音。琥珀集市的地面共用一个碰撞盒，路面纹理本身不决定脚步音色。
 
 浅水可使用标记为 `ImpactSurface.Kind = Water` 的 BoxCollider 触发体覆盖水域，并保留下方实体地面。
 只有脚下支撑面上方 4 厘米处位于水体内时才使用踩水/落水声音；站在水面上方的箱子或桥上仍使用其自身材质，

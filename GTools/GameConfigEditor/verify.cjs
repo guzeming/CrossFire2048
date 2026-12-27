@@ -18,7 +18,7 @@ const dll = path.resolve(process.argv[2] || path.join(__dirname, 'bin/Debug/net8
   const server = spawn('dotnet', [dll, '--contentRoot', __dirname, '--project-root', fixture, '--port', String(port)], { windowsHide: true, stdio: 'ignore' });
   let spawnError;
   server.on('error', error => { spawnError = error; });
-  const base = `http://127.0.0.1:${port}`;
+  const base = 'http://127.0.0.1:' + port;
   try {
     let catalog;
     for (let attempt = 0; attempt < 80; attempt++) {
@@ -27,31 +27,61 @@ const dll = path.resolve(process.argv[2] || path.join(__dirname, 'bin/Debug/net8
       catch { await new Promise(resolve => setTimeout(resolve, 100)); }
     }
     assert.ok(catalog, 'Configuration server did not start');
-    assert.equal(catalog.files.length, 4);
+    assert.deepEqual(catalog.files, ['Weapons.json', 'Modes.json']);
     assert.equal((await fetch(base)).status, 200);
-    assert.equal((await fetch(base + '/api/document?name=../README.md')).status, 404);
-    const original = await (await fetch(base + '/api/document?name=BattleWeapon.json')).json();
-    const info = JSON.parse(original.content);
-    async function save(content, revision = original.revision, token = catalog.token, name = original.name) {
-      return fetch(base + '/api/document', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Config-Token': token }, body: JSON.stringify({ name, content, revision }) });
+    const retired = ['BattleWeapon.json', 'Modes/training.json', 'Modes/battle.json'];
+    for (const name of ['../README.md', ...retired])
+      assert.equal((await fetch(base + '/api/document?name=' + encodeURIComponent(name))).status, 404);
+
+    for (const name of catalog.files) {
+      const original = await (await fetch(base + '/api/document?name=' + name)).json();
+      const data = JSON.parse(original.content);
+      const key = name === 'Weapons.json' ? 'weapons' : 'modes';
+      const rows = data[key];
+      const index = rows.findIndex(row => row.id === (key === 'weapons' ? 'battle_m4' : 'battle'));
+      assert.ok(index >= 0, 'Migrated battle record missing from ' + name);
+      assert.equal(rows[index].configId, key === 'weapons' ? 38 : 2);
+      assert.equal(Math.min(...rows.map(row => row.configId)), 1);
+      assert.equal(new Set(rows.map(row => row.configId)).size, rows.length);
+      assert.equal(rows.length, key === 'weapons' ? 38 : 2);
+      async function save(content, revision = original.revision, token = catalog.token) {
+        return fetch(base + '/api/document', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Config-Token': token }, body: JSON.stringify({ name, content, revision }) });
+      }
+      async function reject(change, message) {
+        const copy = structuredClone(data); change(copy[key]);
+        assert.equal((await save(JSON.stringify(copy))).status, 400, message);
+      }
+      assert.equal((await save(original.content, original.revision, 'wrong')).status, 403);
+      assert.equal((await save('null')).status, 400);
+      assert.equal((await save(JSON.stringify({[key]: []}))).status, 400);
+      await reject(rows => { rows[0] = null; }, 'Null row accepted');
+      for (const configId of [0, -1, 1.5, 999, '1', null])
+        await reject(rows => { rows[0].configId = configId; }, 'Invalid or reassigned numeric ID accepted');
+      await reject(rows => { delete rows[0].configId; }, 'Missing numeric ID accepted');
+      await reject(rows => { rows[0].id = 'renamed'; }, 'Stable key changed');
+      await reject(rows => { rows[1].configId = rows[0].configId; }, 'Duplicate ID accepted');
+      await reject(rows => { rows[1].id = rows[0].id; }, 'Duplicate key accepted');
+      await reject(rows => { [rows[0].configId, rows[1].configId] = [rows[1].configId, rows[0].configId]; }, 'IDs reassigned');
+      if (key === 'weapons') await reject(rows => { rows[index].cycleTime = -1; }, 'Invalid weapon parameters accepted');
+      else await reject(rows => { rows[index].components = ['world', 'clock', 'unknown']; }, 'Unknown component accepted');
+      assert.equal(fs.readFileSync(path.join(fixture, 'GConfig', name), 'utf8'), original.content);
+
+      const changed = structuredClone(data);
+      if (key === 'weapons') changed[key][index].damage += 1;
+      else changed[key][index].respawnDelay += 1;
+      changed[key].reverse();
+      const saved = await save(JSON.stringify(changed));
+      assert.equal(saved.status, 200);
+      const result = await saved.json();
+      assert.deepEqual(JSON.parse(result.content), changed);
+      assert.equal(fs.readFileSync(path.join(fixture, 'GConfig', name), 'utf8'), result.content);
+      assert.equal(fs.readFileSync(path.join(fixture, 'Assets/Resources/Config', name), 'utf8'), result.content);
+      const reloaded = await (await fetch(base + '/api/document?name=' + name)).json();
+      assert.deepEqual(JSON.parse(reloaded.content), changed);
+      assert.equal((await save(original.content)).status, 409, 'Stale edit overwrote newer table');
     }
-    assert.equal((await save(original.content, original.revision, 'wrong')).status, 403);
-    assert.equal((await save('null')).status, 400);
-    assert.equal((await save(JSON.stringify({ ...info, cycleTime: -1 }))).status, 400);
-    assert.equal(fs.readFileSync(path.join(fixture, 'GConfig/BattleWeapon.json'), 'utf8'), original.content);
-    const saved = await save(JSON.stringify({ ...info, damage: info.damage + 1 }));
-    assert.equal(saved.status, 200);
-    const result = await saved.json();
-    assert.equal(JSON.parse(result.content).damage, info.damage + 1);
-    assert.equal(fs.readFileSync(path.join(fixture, 'Assets/Resources/Config/BattleWeapon.json'), 'utf8'), result.content);
-    assert.equal(fs.readFileSync(path.join(fixture, 'GConfig/BattleWeapon.json'), 'utf8'), result.content);
-    assert.equal((await save(original.content)).status, 409, 'Stale edit overwrote a newer document');
-    const mode = await (await fetch(base + '/api/document?name=Modes/battle.json')).json();
-    assert.equal((await save(JSON.stringify({ ...JSON.parse(mode.content), components: ['world', 'clock', 'unknown'] }), mode.revision, catalog.token, mode.name)).status, 400);
-    const weapons = await (await fetch(base + '/api/document?name=Weapons.json')).json();
-    assert.equal((await save('{"weapons":[null]}', weapons.revision, catalog.token, weapons.name)).status, 400);
-    const changed = JSON.parse(weapons.content); changed.weapons.push(changed.weapons[0]);
-    assert.equal((await save(JSON.stringify(changed), weapons.revision, catalog.token, weapons.name)).status, 400);
-    console.log('CONFIG_EDITOR_VERIFY_PASS: validation, isolated save/export, stale-write protection, file whitelist');
+    for (const name of retired)
+      assert.ok(!fs.existsSync(path.join(fixture, 'Assets/Resources/Config', name)), 'Retired config was exported');
+    console.log('CONFIG_TABLES_PASS: 2 tables, migrated records, stable IDs, isolated save/export, stale-write protection');
   } finally { server.kill(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

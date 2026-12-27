@@ -23,11 +23,11 @@ namespace OperationBlacktide.Client.Editor
                 var canvas = root.gameObject.AddComponent<Canvas>();
                 canvas.overrideSorting = true; canvas.sortingOrder = 32000;
                 root.gameObject.AddComponent<GraphicRaycaster>();
-                Box(Rect("Blocker", root, Vector2.zero, Vector2.one), new Color32(10, 12, 15, 255)).raycastTarget = true;
+                Box(Rect("Blocker", root, Vector2.zero, Vector2.one), BlackGoldTheme.Ink).raycastTarget = true;
                 var backdrop = Rect("Background", root, Vector2.zero, Vector2.one).gameObject.AddComponent<RawImage>();
                 backdrop.color = new Color(.72f, .72f, .72f, 1); backdrop.raycastTarget = false;
                 var shade = Rect("Shade", root, Vector2.zero, Vector2.one).gameObject.AddComponent<UILoadingShade>();
-                shade.color = new Color32(8, 10, 13, 255); shade.raycastTarget = false;
+                shade.color = BlackGoldTheme.Ink; shade.raycastTarget = false;
 
                 var content = Rect("Content", root, Vector2.zero, new Vector2(1, 0));
                 content.offsetMin = new Vector2(96, 72); content.offsetMax = new Vector2(-96, 340);
@@ -47,19 +47,19 @@ namespace OperationBlacktide.Client.Editor
 
                 var track = Rect("ProgressTrack", content, Vector2.zero, new Vector2(1, 0));
                 track.pivot = new Vector2(.5f, 0); track.sizeDelta = new Vector2(0, 4);
-                Box(track, new Color32(63, 58, 43, 255));
+                Box(track, BlackGoldTheme.Surface);
                 var fill = Rect("ProgressFill", track, Vector2.zero, new Vector2(0, 1));
                 Box(fill, BlackGoldTheme.Gold);
                 var glow = Rect("Glow", fill, Vector2.zero, Vector2.one);
                 glow.offsetMin = new Vector2(0, -5); glow.offsetMax = new Vector2(0, 5);
-                Box(glow, new Color(1, .65f, .16f, .1f));
+                Box(glow, new Color32(255, 101, 78, 25));
                 var highlight = Rect("Highlight", fill, new Vector2(0, 1), Vector2.one);
                 highlight.sizeDelta = new Vector2(0, 1); Box(highlight, BlackGoldTheme.GoldLight);
 
                 Bind(fields, "background", backdrop); Bind(fields, "destination", title);
                 Bind(fields, "status", status); Bind(fields, "percentage", percentage); Bind(fields, "progressFill", fill);
-                Bind(fields, "lobbyBackground", AssetDatabase.LoadAssetAtPath<Texture>("Assets/Art/Lobby/Hangar/Textures/HangarBackground.png"));
-                Bind(fields, "mapBackground", AssetDatabase.LoadAssetAtPath<Texture>("Assets/UI/Art/Demolition/DustIIOverview.png"));
+                Bind(fields, "lobbyBackground", AssetDatabase.LoadAssetAtPath<Texture>("Assets/Resources/UI/Prism/StrikeTeam.png"));
+                Bind(fields, "mapBackground", AssetDatabase.LoadAssetAtPath<Texture>(OperationBlacktide.EditorTools.BuildMapSelectionUI.DefaultPreviewPath));
                 fields.ApplyModifiedPropertiesWithoutUndo();
                 PrefabUtility.SaveAsPrefabAsset(root.gameObject, "Assets/Resources/UI/Panels/SceneLoadingPanel.prefab");
                 AssetDatabase.SaveAssets();

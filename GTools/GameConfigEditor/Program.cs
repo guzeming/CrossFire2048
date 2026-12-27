@@ -12,11 +12,35 @@ builder.WebHost.UseUrls("http://127.0.0.1:" + port);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 512 * 1024);
 var app = builder.Build();
 var json = new JsonSerializerOptions { IncludeFields = true };
-var files = new[] { "Weapons.json", "BattleWeapon.json", "Modes/training.json", "Modes/battle.json" };
+var files = new[] { "Weapons.json", "Modes.json" };
 string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
 var gate = new object();
 string Read(string file) => File.ReadAllText(Path.Combine(root, "GConfig", file));
 string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+var weaponNames = new Dictionary<string, string>();
+string manifestPath = Path.Combine(root, "Assets/Art/Loadout/manifest.json");
+if (File.Exists(manifestPath))
+{
+    using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+    foreach (var weapon in manifest.RootElement.GetProperty("weapons").EnumerateArray())
+        weaponNames[weapon.GetProperty("id").GetString()] = weapon.GetProperty("name").GetString();
+}
+
+Dictionary<string, int> ReadIdentities(JsonElement rootElement, string file)
+{
+    var entries = rootElement.GetProperty(file == "Weapons.json" ? "weapons" : "modes").EnumerateArray();
+    var identities = new Dictionary<string, int>();
+    var numbers = new HashSet<int>();
+    foreach (var entry in entries)
+    {
+        string resourceId = entry.GetProperty("id").GetString();
+        if (!entry.TryGetProperty("configId", out var value) || !value.TryGetInt32(out int configId) || configId < 1)
+            throw new ArgumentException("每条配置必须有从 1 开始的正整数 ID（configId）");
+        if (!numbers.Add(configId)) throw new ArgumentException("同一张表内的 ID 不能重复：" + configId);
+        if (!identities.TryAdd(resourceId, configId)) throw new ArgumentException("配置标识不能重复：" + resourceId);
+    }
+    return identities;
+}
 
 app.Use(async (context, next) =>
 {
@@ -24,11 +48,13 @@ app.Use(async (context, next) =>
     // Restrict Host as well as binding, so external sites cannot use DNS rebinding to edit local files.
     if (context.Request.Host.Host != "127.0.0.1" && context.Request.Host.Host != "localhost") { context.Response.StatusCode = 403; return; }
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Cache-Control"] = "no-store";
     context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'";
     await next();
 });
 app.UseDefaultFiles(); app.UseStaticFiles();
-app.MapGet("/api/catalog", () => Results.Json(new { files, token }));
+app.MapGet("/api/health", () => Results.Json(new { service = "Blacktide.GameConfigEditor", projectRoot = root, processId = Environment.ProcessId }));
+app.MapGet("/api/catalog", () => Results.Json(new { files, token, weaponNames }));
 app.MapGet("/api/document", (string name) =>
 {
     if (!files.Contains(name)) return Results.NotFound();
@@ -41,31 +67,23 @@ app.MapPost("/api/document", (HttpRequest request, SaveRequest value) =>
     try
     {
         using var document = JsonDocument.Parse(value.Content);
-        if (value.Name.StartsWith("Modes/"))
-        {
-            var info = JsonSerializer.Deserialize<GameLogicInfo>(value.Content, json) ?? throw new ArgumentException("玩法配置不能为空"); info.Validate();
-            if (info.id != Path.GetFileNameWithoutExtension(value.Name)) throw new ArgumentException("玩法 ID 必须与文件名一致");
-        }
-        else if (value.Name == "BattleWeapon.json") (JsonSerializer.Deserialize<WeaponInfo>(value.Content, json) ?? throw new ArgumentException("武器配置不能为空")).Validate();
+        if (value.Name == "Modes.json")
+            (JsonSerializer.Deserialize<GameLogicTable>(value.Content, json) ?? throw new ArgumentException("玩法表不能为空")).Validate();
         else
-        {
-            var found = new HashSet<string>();
-            var list = document.RootElement.GetProperty("weapons");
-            if (list.GetArrayLength() == 0) throw new ArgumentException("武器目录不能为空");
-            foreach (var entry in list.EnumerateArray())
-            {
-                var info = entry.Deserialize<WeaponInfo>(json) ?? throw new ArgumentException("武器条目不能为空"); info.Validate();
-                if (!found.Add(info.id)) throw new ArgumentException("重复武器 ID：" + info.id);
-            }
-            // The existing resource catalog uses stable IDs; editing parameters must not orphan its bindings.
-            using var existing = JsonDocument.Parse(Read(value.Name));
-            var expected = existing.RootElement.GetProperty("weapons").EnumerateArray().Select(e => e.GetProperty("id").GetString()).ToHashSet();
-            if (!found.SetEquals(expected)) throw new ArgumentException("此面板仅编辑已导入武器；新增/删除武器需要同时维护模型资源映射");
-        }
+            (JsonSerializer.Deserialize<WeaponTable>(value.Content, json) ?? throw new ArgumentException("武器表不能为空")).Validate();
+        var identities = ReadIdentities(document.RootElement, value.Name);
         string normalized = JsonSerializer.Serialize(document.RootElement, new JsonSerializerOptions { WriteIndented = true }) + "\n";
         lock (gate)
         {
-            if (Hash(Read(value.Name)) != value.Revision) return Results.Conflict(new { error = "文件已被其他操作修改，请重新加载后编辑。" });
+            string existingContent = Read(value.Name);
+            if (Hash(existingContent) != value.Revision) return Results.Conflict(new { error = "文件已被其他操作修改，请重新加载后编辑。" });
+            using var existing = JsonDocument.Parse(existingContent);
+            var expected = ReadIdentities(existing.RootElement, value.Name);
+            // IDs are persistent keys, never visual row numbers. Sorting must not reassign them.
+            if (!identities.Keys.ToHashSet().SetEquals(expected.Keys))
+                throw new ArgumentException("此面板仅编辑已有配置；新增、删除或更改配置标识需要同时维护资源映射");
+            foreach (var identity in identities)
+                if (identity.Value != expected[identity.Key]) throw new ArgumentException("已有配置的 ID 不可更改：" + identity.Key);
             string target = Path.Combine(root, "GConfig", value.Name);
             File.WriteAllText(target + ".tmp", normalized, new UTF8Encoding(false)); File.Move(target + ".tmp", target, true);
             string generated = Path.Combine(root, "Assets/Resources/Config", value.Name);
@@ -77,5 +95,6 @@ app.MapPost("/api/document", (HttpRequest request, SaveRequest value) =>
     catch (Exception error) when (error is JsonException || error is ArgumentException || error is InvalidOperationException || error is KeyNotFoundException)
     { return Results.BadRequest(new { error = error.Message }); }
 });
+AssistantEditor.Map(app, root, token, gate);
 app.Run();
 record SaveRequest(string Name, string Content, string Revision);

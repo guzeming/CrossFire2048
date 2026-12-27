@@ -17,7 +17,9 @@ internal sealed class Command
     public int turn { get; set; }
     public string pcm { get; set; } = "";
     public string text { get; set; } = "";
+    public string context { get; set; } = "";
     public int sampleRate { get; set; } = 16000;
+    public bool speak { get; set; } = true;
 }
 
 internal sealed class Assistant : IDisposable
@@ -36,18 +38,17 @@ internal sealed class Assistant : IDisposable
     private int turn;
     private string partial = "", voice = "";
     private bool heardSpeech;
+    private OperationBlacktide.Client.Features.Lobby.AssistantContext? gameContext;
     private double inputSeconds, trailingQuiet;
-    private const string SystemPrompt = "你是《黑潮行动》的大厅AI助手，名字叫小潮。用自然、简短的简体中文对话，每次一到两句，尽量不超过60个汉字。" +
-        "可以闲聊，也可以介绍大厅里已有的选角、装备、训练场和爆破模式入口。你当前只能进行语音对话，不能替玩家点击界面、操作角色或查看实时对局；不要声称已完成这些操作。" +
-        "不要编造游戏规则和未提供的信息。不输出Markdown、表情、舞台动作或思考过程。";
+    private const string SystemPrompt = GameContextPrompt.Persona;
 
     public Assistant(string root) { this.root = root; }
 
-    public void Send(string type, string text = "", int? id = null, string pcm = "", int sampleRate = 24000)
+    public void Send(string type, string text = "", int? id = null, string pcm = "", int sampleRate = 24000, string answerSource = "")
     {
         lock (outputLock)
         {
-            Console.WriteLine(JsonSerializer.Serialize(new { type, turn = id ?? turn, text, pcm, sampleRate }));
+            Console.WriteLine(JsonSerializer.Serialize(new { type, turn = id ?? turn, text, pcm, sampleRate, contextVersion = 1, textChatVersion = 1, answerSource }));
             Console.Out.Flush();
         }
     }
@@ -75,12 +76,13 @@ internal sealed class Assistant : IDisposable
             warmup.AcceptWaveform(16000, new float[16000]);
             while (recognizer.IsReady(warmup)) recognizer.Decode(warmup);
         }
-        using (var synth = new SpeechSynthesizer())
+        try
         {
+            using var synth = new SpeechSynthesizer();
             var installed = synth.GetInstalledVoices().Where(v => v.Enabled && v.VoiceInfo.Culture.Name.StartsWith("zh")).ToArray();
             voice = installed.FirstOrDefault(v => v.VoiceInfo.Name.Contains("Huihui"))?.VoiceInfo.Name ?? installed.FirstOrDefault()?.VoiceInfo.Name ?? "";
-            if (voice.Length == 0) throw new InvalidOperationException("Windows 尚未安装中文离线语音，请在系统语言设置中安装中文语音。");
         }
+        catch (Exception error) { Console.Error.WriteLine("Speech unavailable: " + error.GetType().Name); voice = ""; }
         Send("loading", "正在加载本地对话模型…", 0);
         await StartModel();
         Send("ready", "按 T 开始对话", 0);
@@ -98,7 +100,7 @@ internal sealed class Assistant : IDisposable
         http.BaseAddress = new Uri($"http://127.0.0.1:{port}/");
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
         var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(executable)! };
-        foreach (string arg in new[] { "-m", model, "--host", "127.0.0.1", "--port", port.ToString(), "--api-key", secret, "-c", "2048", "-ngl", "99", "--parallel", "1", "--threads", "4", "--no-webui" }) start.ArgumentList.Add(arg);
+        foreach (string arg in new[] { "-m", model, "--host", "127.0.0.1", "--port", port.ToString(), "--api-key", secret, "-c", "4096", "-ngl", "99", "--parallel", "1", "--threads", "4", "--no-webui" }) start.ArgumentList.Add(arg);
         modelJob = new ProcessJob();
         modelProcess = Process.Start(start) ?? throw new InvalidOperationException("无法启动本地对话引擎。");
         modelJob.Attach(modelProcess);
@@ -137,11 +139,14 @@ internal sealed class Assistant : IDisposable
         if (command.type == "begin" || command.type == "text")
         {
             Cancel(); turn = command.turn; partial = ""; heardSpeech = false; inputSeconds = trailingQuiet = 0;
-            if (command.type == "text") { StartReply(command.text.Trim()); return; }
+            gameContext = GameContextPrompt.Parse(command.context);
+            if (command.type == "text") { StartReply(command.text.Trim(), command.speak); return; }
+            if (voice.Length == 0) { Send("error", "Windows 尚未安装中文离线语音，可先在 AI 频道文字聊天"); return; }
             stream = recognizer!.CreateStream();
             Send("listening"); return;
         }
         if (command.type == "cancel") { Cancel(); turn = command.turn; return; }
+        if (command.type == "context" && command.turn == turn && stream != null) { gameContext = GameContextPrompt.Parse(command.context); return; }
         if (command.turn != turn || stream == null) return;
         if (command.type == "end") { EndInput(); return; }
         if (command.type != "audio") return;
@@ -179,48 +184,64 @@ internal sealed class Assistant : IDisposable
         StartReply(partial);
     }
 
-    private void StartReply(string text)
+    private void StartReply(string text, bool speak = true)
     {
         if (string.IsNullOrWhiteSpace(text)) { Send("empty", "没听清，请按 T 再说一次"); return; }
         Send("final", text);
         responseCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var token = responseCancellation.Token; int responseTurn = turn;
-        responseTask = Reply(text, responseTurn, token);
+        responseTask = Reply(text, responseTurn, speak && voice.Length > 0, token);
     }
 
-    private async Task Reply(string text, int id, CancellationToken token)
+    private async Task Reply(string text, int id, bool speak, CancellationToken token)
     {
         var sentences = Channel.CreateBounded<string>(8);
-        Task speech = SpeakSentences(sentences.Reader, id, token);
+        Task speech = SpeakSentences(sentences.Reader, id, speak, token);
         var all = new StringBuilder(); var sentence = new StringBuilder();
+        string answerSource = "model";
         try
         {
-            List<object> messages;
-            lock (historyLock) messages = new List<object>(history);
-            messages.Insert(0, new { role = "system", content = SystemPrompt });
-            messages.Add(new { role = "user", content = text });
-            using var request = new HttpRequestMessage(HttpMethod.Post, "v1/chat/completions")
+            if (GameFactAnswers.TryAnswer(text, gameContext, out string factualAnswer))
             {
-                Content = new StringContent(JsonSerializer.Serialize(new { messages, stream = true, max_tokens = 160, temperature = .65, top_p = .85 }), Encoding.UTF8, "application/json")
-            };
-            using var result = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-            result.EnsureSuccessStatusCode();
-            using var reader = new StreamReader(await result.Content.ReadAsStreamAsync(token));
-            while (await reader.ReadLineAsync(token) is { } line)
-            {
-                if (!line.StartsWith("data: ") || line == "data: [DONE]") continue;
-                using var json = JsonDocument.Parse(line[6..]);
-                var choices = json.RootElement.GetProperty("choices");
-                if (choices.GetArrayLength() == 0 || !choices[0].GetProperty("delta").TryGetProperty("content", out var value)) continue;
-                string delta = value.GetString() ?? "";
-                all.Append(delta); sentence.Append(delta);
-                Send("reply", all.ToString(), id);
-                // Stream each short sentence into local speech synthesis while the model continues.
+                answerSource = "game_data";
+                all.Append(factualAnswer); sentence.Append(factualAnswer);
+                Send("reply", factualAnswer, id);
                 int boundary;
                 while ((boundary = SentenceBoundary(sentence)) >= 0)
                 {
-                    string segment = sentence.ToString(0, boundary + 1); sentence.Remove(0, boundary + 1);
-                    await sentences.Writer.WriteAsync(segment, token);
+                    await sentences.Writer.WriteAsync(sentence.ToString(0, boundary + 1), token);
+                    sentence.Remove(0, boundary + 1);
+                }
+            }
+            else
+            {
+                List<object> messages;
+                lock (historyLock) messages = new List<object>(history);
+                messages.Insert(0, new { role = "system", content = GameContextPrompt.Build(text, gameContext) });
+                messages.Add(new { role = "user", content = text });
+                using var request = new HttpRequestMessage(HttpMethod.Post, "v1/chat/completions")
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(new { messages, stream = true, max_tokens = 220, temperature = .2, top_p = .85 }), Encoding.UTF8, "application/json")
+                };
+                using var result = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+                result.EnsureSuccessStatusCode();
+                using var reader = new StreamReader(await result.Content.ReadAsStreamAsync(token));
+                while (await reader.ReadLineAsync(token) is { } line)
+                {
+                    if (!line.StartsWith("data: ") || line == "data: [DONE]") continue;
+                    using var json = JsonDocument.Parse(line[6..]);
+                    var choices = json.RootElement.GetProperty("choices");
+                    if (choices.GetArrayLength() == 0 || !choices[0].GetProperty("delta").TryGetProperty("content", out var value)) continue;
+                    string delta = value.GetString() ?? "";
+                    all.Append(delta); sentence.Append(delta);
+                    Send("reply", all.ToString(), id);
+                    // Stream each short sentence into local speech synthesis while the model continues.
+                    int boundary;
+                    while ((boundary = SentenceBoundary(sentence)) >= 0)
+                    {
+                        string segment = sentence.ToString(0, boundary + 1); sentence.Remove(0, boundary + 1);
+                        await sentences.Writer.WriteAsync(segment, token);
+                    }
                 }
             }
             if (sentence.Length > 0) await sentences.Writer.WriteAsync(sentence.ToString(), token);
@@ -237,7 +258,7 @@ internal sealed class Assistant : IDisposable
                     if (history.Count > 8) history.RemoveRange(0, history.Count - 8);
                 }
             }
-            Send("done", all.ToString(), id);
+            Send("done", all.ToString(), id, answerSource: answerSource);
         }
         catch (OperationCanceledException)
         {
@@ -258,10 +279,11 @@ internal sealed class Assistant : IDisposable
         return -1;
     }
 
-    private async Task SpeakSentences(ChannelReader<string> sentences, int id, CancellationToken token)
+    private async Task SpeakSentences(ChannelReader<string> sentences, int id, bool speak, CancellationToken token)
     {
         await foreach (string text in sentences.ReadAllAsync(token))
         {
+            if (!speak) continue;
             await speechGate.WaitAsync(token);
             try
             {
@@ -314,6 +336,9 @@ internal static class Program
     private static async Task<int> Main(string[] args)
     {
         Console.InputEncoding = new UTF8Encoding(false); Console.OutputEncoding = new UTF8Encoding(false);
+        if (args.Length == 4 && args[0] == "--pack") return await ComponentPackage.Build(args[1], args[2], args[3]);
+        if (args.Length == 5 && args[0] == "--pack") return await ComponentPackage.Build(args[1], args[2], args[3], args[4]);
+        if (args.Length == 4 && args[0] == "--install") return await ComponentPackage.Install(args[1], args[2], args[3]);
         string root = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
         using var assistant = new Assistant(root);
         try

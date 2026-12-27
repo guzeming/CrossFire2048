@@ -26,7 +26,7 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
         private float originalNear;
         private bool scoped;
         private ParticleSystem muzzleFlash;
-        private Transform muzzle, leftMuzzle;
+        private Transform muzzle, leftMuzzle, flashAttachment;
         private readonly List<Renderer> weaponSurfaces = new List<Renderer>();
         private int presentedShots;
         public GameObject Model => model;
@@ -58,6 +58,22 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
 
         public void SetScoped(bool value) { scoped = value; }
 
+        // Viewmodel and world cameras have different FOVs. Reproject the posed muzzle so
+        // a world-space tracer starts at the same screen pixel as the visible barrel.
+        // Call after Present: firing can update both the animation and camera recoil.
+        public bool TryGetTracerOrigin(CharacterMotor source, string weaponId, bool offhand, out Vector3 position)
+        {
+            position = default;
+            if (source != owner || !isActiveAndEnabled || scoped || model == null || !model.activeInHierarchy ||
+                equipped == null || equipped.id != weaponId || armsCamera == null || worldCamera == null) return false;
+            var attachment = offhand && leftMuzzle != null ? leftMuzzle : muzzle;
+            if (attachment == null) return false;
+            Vector3 viewport = armsCamera.WorldToViewportPoint(attachment.position);
+            if (viewport.z <= worldCamera.nearClipPlane) return false;
+            position = worldCamera.ViewportToWorldPoint(viewport);
+            return true;
+        }
+
         private void LateUpdate() { Present(Time.deltaTime); }
         public void Present(float dt)
         {
@@ -77,7 +93,7 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
                 if (model != null) { model.SetActive(false); Destroy(model); }
                 model = null;
                 equipped = next; drawElapsed = 0; weaponKick = 0;
-                muzzle = leftMuzzle = null; muzzleFlash = null;
+                muzzle = leftMuzzle = flashAttachment = null; muzzleFlash = null;
                 weaponSurfaces.Clear();
                 presentedShots = actions != null ? actions.FireAnimationsPlayed : 0;
                 if (equipped != null)
@@ -149,9 +165,8 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
                     weaponKick = Mathf.Min(.085f, weaponKick + (definition.IsSniper || definition.pelletCount > 1 ? .055f : .035f));
                 if (!scoped && muzzle != null && definition != null && !definition.IsMelee && !definition.IsTaser)
                 {
-                    var attachment = actions.AlternateFire && leftMuzzle != null ? leftMuzzle : muzzle;
-                    Vector3 point = model.transform.InverseTransformPoint(attachment.position);
-                    muzzleFlash.Emit(new ParticleSystem.EmitParams { position = point, startSize = definition.silenced ? .08f : .16f }, 1);
+                    flashAttachment = actions.AlternateFire && leftMuzzle != null ? leftMuzzle : muzzle;
+                    muzzleFlash.Emit(new ParticleSystem.EmitParams { position = Vector3.zero, startSize = definition.silenced ? .08f : .16f }, 1);
                 }
             }
             // Small movement only affects the model, never the aim ray or world camera.
@@ -160,6 +175,8 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
             float amount = owner.IsGrounded ? Mathf.Clamp01(speed / 4.5f) : 0;
             model.transform.localPosition = new Vector3(Mathf.Sin(walkPhase) * .006f, Mathf.Cos(walkPhase * 2) * .004f, 0) * amount
                 + Vector3.back * weaponKick;
+            // Follow the animated barrel without inheriting the imported bone's 100x scale.
+            if (muzzleFlash != null && flashAttachment != null) muzzleFlash.transform.position = flashAttachment.position;
         }
 
         public void Release()
@@ -174,6 +191,7 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
             if (armsCamera != null) { armsCamera.enabled = false; Destroy(armsCamera.gameObject); }
             if (model != null) { model.SetActive(false); Destroy(model); }
             armsCamera = null; worldCamera = null; model = null; owner = null; equipped = null;
+            muzzle = leftMuzzle = flashAttachment = null; muzzleFlash = null;
             weaponSurfaces.Clear();
         }
         private void OnDisable() { Release(); }

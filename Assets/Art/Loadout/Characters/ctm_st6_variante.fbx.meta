@@ -7,28 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: ctm_st6_gen_pant_variante
-    second: {fileID: 2100000, guid: 71e5d9873c2ecd741adad89fb7049a91, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_st6_generalist_upperbody
-    second: {fileID: 2100000, guid: 3bb74ed09f8664d43afc40d78046621c, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_st6_night_vision_helmet
-    second: {fileID: 2100000, guid: 7646ab616c9bb464eb177c4659d7bd60, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: glove_hardknuckle_black
-    second: {fileID: 2100000, guid: e52fdec375b3d1a498f78c0dbf1200c4, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: w_eq_defuser
-    second: {fileID: 2100000, guid: d3836f436d61fa24ca099023c4bab8a2, type: 2}
+      name: A4_Palette
+    second: {fileID: 2100000, guid: c2a422d65716c084498c81c73f7ca024, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
@@ -97,7 +77,7 @@ ModelImporter:
   tangentSpace:
     normalSmoothAngle: 60
     normalImportMode: 0
-    tangentImportMode: 3
+    tangentImportMode: 2
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1

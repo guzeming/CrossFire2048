@@ -1,9 +1,11 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using OperationBlacktide.Client.Gameplay.Cameras;
 
 namespace OperationBlacktide.Client.Gameplay.Combat
 {
     /// <summary>Bounded pools for tracers and physical-looking casings, with shared imported materials.</summary>
+    [DefaultExecutionOrder(230)] // After the first-person pose and recoil have been presented (220).
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "OperationBlacktide.Client.Features.Training", "Assembly-CSharp", "TrainingWeaponEffects")]
     public sealed class WeaponEffects : MonoBehaviour
     {
@@ -11,6 +13,7 @@ namespace OperationBlacktide.Client.Gameplay.Combat
         private const int PoolSize = 32;
         [Header("Shot visibility")]
         [SerializeField, Min(.01f)] private float tracerWidth = .12f;
+        [SerializeField, Min(.001f)] private float firstPersonTracerWidth = .012f;
         [SerializeField, Min(.1f)] private float tracerLength = 3.5f;
         [SerializeField, Min(1)] private float tracerSpeed = 150f;
         [SerializeField, Min(.01f)] private float tracerFadeTime = .12f;
@@ -20,8 +23,10 @@ namespace OperationBlacktide.Client.Gameplay.Combat
             public LineRenderer tracer;
             public Transform casing;
             public Vector3 velocity, spin;
-            public Vector3 origin, direction;
+            public Vector3 origin, end, direction;
             public float born, distance, tracerUntil, casingUntil;
+            public bool pendingFirstPerson, offhand;
+            public string weaponId;
         }
         private readonly ShotVisual[] pool = new ShotVisual[PoolSize];
         private int next;
@@ -100,20 +105,21 @@ namespace OperationBlacktide.Client.Gameplay.Combat
             return ps;
         }
 
-        public void Play(Shot shot, bool cartridgeEffects = true)
+        public void Play(Shot shot, bool cartridgeEffects = true, bool offhand = false)
         {
             if (cartridgeEffects) impactAudio.BeginShot();
             var slot = pool[next++ % PoolSize];
             float now = Time.time;
             slot.origin = shot.origin;
-            slot.direction = (shot.end - shot.origin).normalized;
-            slot.distance = Vector3.Distance(shot.origin, shot.end);
-            slot.born = now;
-            slot.tracer.SetPosition(0, shot.origin);
-            slot.tracer.SetPosition(1, shot.origin + slot.direction * Mathf.Min(tracerLength, slot.distance));
+            slot.end = shot.end;
+            slot.offhand = offhand; slot.weaponId = definition.id;
+            slot.pendingFirstPerson = character != null && character.IsFirstPerson;
             slot.tracer.startColor = slot.tracer.endColor = definition.IsTaser ? new Color(.35f, .75f, 1f) : new Color(1, .9f, .6f, 1f);
-            slot.tracer.enabled = true; slot.tracerUntil = now + slot.distance / tracerSpeed + tracerFadeTime;
-            if (cartridgeEffects && !definition.IsTaser && GetComponent<OperationBlacktide.Client.Gameplay.Characters.CharacterMotor>()?.IsFirstPerson != true) flash.Emit(new ParticleSystem.EmitParams {
+            float width = slot.pendingFirstPerson ? firstPersonTracerWidth : tracerWidth;
+            slot.tracer.startWidth = width; slot.tracer.endWidth = width * .5f;
+            slot.tracer.enabled = false;
+            if (!slot.pendingFirstPerson) StartTracer(slot, now);
+            if (cartridgeEffects && !definition.IsTaser && character?.IsFirstPerson != true) flash.Emit(new ParticleSystem.EmitParams {
                 position = shot.origin, velocity = Vector3.zero,
                 startSize = definition.silenced ? .28f : .55f, rotation = Random.Range(0, 360)
             }, 1);
@@ -138,6 +144,33 @@ namespace OperationBlacktide.Client.Gameplay.Combat
             slot.casingUntil = now + 1.6f;
             if (cartridgeEffects && definition.shots.Length > 0)
                 audioSource.PlayOneShot(definition.shots[Random.Range(0, definition.shots.Length)]);
+        }
+
+        private void StartTracer(ShotVisual slot, float now)
+        {
+            slot.direction = (slot.end - slot.origin).normalized;
+            slot.distance = Vector3.Distance(slot.origin, slot.end);
+            slot.born = now;
+            slot.tracer.SetPosition(0, slot.origin);
+            slot.tracer.SetPosition(1, slot.origin + slot.direction * Mathf.Min(tracerLength, slot.distance));
+            slot.tracerUntil = now + slot.distance / tracerSpeed + tracerFadeTime;
+            slot.tracer.enabled = slot.distance > .001f;
+        }
+
+        private void LateUpdate()
+        {
+            // Hits/damage keep the physical muzzle and authoritative endpoint. Only the
+            // local visual departure point comes from the final viewmodel pose this frame.
+            var view = character != null && character.IsFirstPerson && character.ViewCamera != null
+                ? character.ViewCamera.GetComponent<FirstPersonView>() : null;
+            foreach (var slot in pool)
+            {
+                if (slot == null || !slot.pendingFirstPerson) continue;
+                slot.pendingFirstPerson = false;
+                if (view != null && view.TryGetTracerOrigin(character, slot.weaponId, slot.offhand, out var origin))
+                    slot.origin = origin;
+                StartTracer(slot, Time.time);
+            }
         }
 
         private void Update()

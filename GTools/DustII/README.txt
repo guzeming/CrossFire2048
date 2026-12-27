@@ -1,10 +1,12 @@
-沙二 Unity 导入流程
+沙二 Unity 导入流程（历史记录）
+
+DustII 的资源和场景已归档。当前大厅仅提供琥珀集市和测试靶场，旧版 DustII 选项会转到琥珀集市。以下路径和操作说明对应归档版本。
 
 项目资源：Assets/Art/Maps/DustII
 独立场景：Assets/Scenes/DustII.unity
 地图预制体：Assets/Art/Maps/DustII/Prefabs/DustII.prefab
 
-登录后在大厅模式菜单点击“训练场”，直接进入 DustII。
+旧版可在大厅模式菜单点击“训练场”进入 DustII。
 场景会生成大厅所选阵营的角色和主步枪，使用俯视跟随相机。
 WASD 移动，Shift 疾跑，空格跳跃，鼠标控制朝向，滚轮缩放。
 角色使用 CharacterController，支持地面/墙体碰撞、重力和跌落后重生。
@@ -24,8 +26,23 @@ TrainingCharacterAnimator 使用实际碰撞后的速度驱动八方向步行/�
 碰撞、阴影和射线遮挡；地面、建筑、车辆、门窗及其碰撞保持不变。
 材质转换为 URP/Lit，ORM 转换为 Unity 金属度/光滑度/AO 通道。
 Source 2 的层混合、专用着色器、植被动画和原始烘焙光照没有转换。
-不透明实体网格附加了非凸 MeshCollider；贴花、透明效果和植被不参与该
-基础碰撞。未还原原游戏的玩家裁剪体、触发器、导航或玩法逻辑。
+实体网格附加非凸 MeshCollider，保持模型表面的形状。dust_crates 下带 decals
+后缀的材质包含完整箱面，仍按实体处理；门栅、铁丝网和金属挡板也提供碰撞。
+普通贴花、透明效果和植被不参与碰撞。此导入步骤不还原原游戏的玩家裁剪体、
+触发器、导航或玩法逻辑；项目的战斗场景另行烘焙导航。
+
+Source 2 glTF 的纹理适配会丢失部分颜色贴图的透明通道，导致草叶、围栏和
+贴花露出整张面片。40 张 MASK/BLEND 颜色图已从原始 VTEX 恢复 Alpha，
+保留现有 RGB、尺寸、UV 和 .meta。重新导出原始地图后，先运行：
+python GTools/DustII/restore_alpha.py --archive <CS2/game/csgo/pak01_dir.vpk> --exporter <Source2Viewer-CLI.exe>
+仅需更新现有 Unity 贴图时可加 --publish；解码日志和逐图 Alpha 范围保存在
+.build-check/dustii-alpha。prepare_import.py 会拒绝缺少透明通道的裁切/透明贴图。
+
+Assets/Scripts/Editor/Build/DustIIGeometry.cs 统一维护碰撞分类及三处油桶、气瓶、陶盆
+的落地修正，BuildDustII 自动应用。修正使用相对原始 FBX 的绝对偏移，重复
+执行不会累积下沉。吊装托盘、阳台摆件、正常箱体堆叠和混合多个道具的网格不自动吸地。
+编辑现有地图可执行 OperationBlacktide/Maps/Repair Dust II Geometry，随后执行
+Operation Blacktide/Battle/Generate arena scenes，同步客户端/服务端碰撞、导航和雷达。
 
 生成脚本位于 GTools/DustII 和 ArtSource/CS2Imports/Scripts。
 重建顺序：
@@ -43,13 +60,11 @@ Validation/effect_cleanup_report.json 和 effects_*_before/after.png，验证后
 Prefabs/DustII.prefab（保留 .meta），不覆盖当前训练场场景或其他资源。
 
 导入工作使用独立暂存项目。已有大厅、登录场景和 Build Settings 不由此流程修改。
-训练场验证：GTools/verify-training.ps1，在独立副本验证真实大厅入口、角色移动、
-疾跑、墙体碰撞、跳跃与重力、鼠标朝向、确认弹窗、返回大厅及再次进入。
+日常修改按项目 AGENTS.md 做编译、资源和静态几何检查；不自动运行 Play Mode、
+玩法或界面回归。旧的运行时验证入口已移除，不由地图导入流程恢复。
 
 移动动画资源：Assets/Art/Training/RifleLocomotion.fbx（21 个运动片段及 1 个战斗待机姿势，复用本地已导出的 CS2 动作）。
 动画控制器：Assets/Resources/Gameplay/Locomotion.controller。
 重建动画：Blender 后台执行 ArtSource/CS2Imports/Scripts/export_training_locomotion.py，
 传入 --output Assets/Art/Training，再执行 Unity 菜单
 OperationBlacktide/Training/Build Character Animations。
-验证同时检查全部 22 个片段在 10 个角色上的骨骼绑定、实际播放、落地回待机和方向切换。
-枪口回归覆盖 M4A4、M4A1-S、AK-47 的实际枪身方向，检查转身、行走/跑步混合及跳跃。

@@ -25,6 +25,8 @@ if (!$SkipModels) {
     if ($LASTEXITCODE -ne 0) { throw 'Speech model extraction failed.' }
     Get-AssistantFile 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf' (Join-Path $Destination 'dialogue.gguf') '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e'
 }
-& dotnet publish (Join-Path $PSScriptRoot 'Blacktide.LocalAssistant.csproj') -c Release -r win-x64 --self-contained true -o (Join-Path $Destination 'host')
+$componentManifest = Get-Content -LiteralPath (Join-Path $projectRoot 'Assets/Resources/Config/AssistantPackage.json') -Raw | ConvertFrom-Json
+$runtimeOutput = Join-Path $Destination ('hosts/' + $componentManifest.version)
+& dotnet publish (Join-Path $PSScriptRoot 'Blacktide.LocalAssistant.csproj') -c Release -r win-x64 --self-contained true -o $runtimeOutput
 if ($LASTEXITCODE -ne 0) { throw 'Local assistant build failed.' }
 Write-Output "LOCAL_ASSISTANT_SETUP_PASS: $Destination"

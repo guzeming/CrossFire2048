@@ -1,4 +1,5 @@
 using OperationBlacktide.Client.Gameplay.Characters;
+using OperationBlacktide.Client.Gameplay.Vision;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
@@ -80,13 +81,17 @@ namespace OperationBlacktide.Client.Gameplay.Combat
             Vector3 breech = character.transform.position;
             breech.y = origin.y;
             Vector3 barrelOffset = origin - breech;
-            if (Physics.Raycast(breech, barrelOffset.normalized, barrelOffset.magnitude,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            var vision = character.ViewCamera != null ? character.ViewCamera.GetComponent<CharacterVision>() : null;
+            float Distance(Vector3 from, Vector3 axis, float range)
+            {
+                if (vision != null && vision.HasObserver) return vision.AimGuideDistance(from, axis, range);
+                return Physics.Raycast(from, axis, out var hit, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    ? hit.distance : range;
+            }
+            if (Distance(breech, barrelOffset.normalized, barrelOffset.magnitude) < barrelOffset.magnitude)
             { Hide(); return; }
 
-            Vector3 end = Physics.Raycast(origin, direction, out RaycastHit hit, BeamLength,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                ? hit.point : origin + direction * BeamLength;
+            Vector3 end = origin + direction * Distance(origin, direction, BeamLength);
             var world = source != null && source.Throwables != null ? source.Throwables.World : null;
             if (world != null) end = Vector3.Lerp(origin, end, world.ClipVisibility(origin, end));
             beam.SetPosition(0, origin);

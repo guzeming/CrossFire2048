@@ -52,7 +52,9 @@ static class TacticsIntegration
                     await Task.Delay(10);
                 }
                 Require(failure==""&&frozen!=null&&samples>300,"Continuous tactical room snapshots: "+failure);
-                Require(frozen.Where(p=>p.Team==BattleTeam.T).All(p=>p.X>15)&&frozen.Where(p=>p.Team==BattleTeam.CT).All(p=>p.X< -55),"Real T/CT spawn regions");
+                Require(frozen.Count(p=>p.Team==BattleTeam.T&&Math.Abs(p.Z+47)<.5f)==5 &&
+                        frozen.Count(p=>p.Team==BattleTeam.CT&&Math.Abs(p.Z-62)<.5f)==5,
+                    "Amber Souk attackers spawn south and defenders north");
                 Require(progress.Count==9&&progress.Values.All(d=>d>3),"Every pistol-round bot leaves its spawn: "+string.Join(",",progress.Select(x=>x.Key+"="+x.Value.ToString("F1"))));
                 Require(progress.Values.Count(d=>d>20)>=4,"Team progresses through routes instead of clustering at spawn");
                 Require(shots>0,"Teams meet and fight after taking lanes");

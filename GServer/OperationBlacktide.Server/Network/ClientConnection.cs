@@ -18,6 +18,8 @@ namespace OperationBlacktide.Server.Network
 
         public int ConnectionId { get; }
         public DateTime NextBattleTicketAt { get; set; }
+        public DateTime NextChatAt { get; set; }
+        public int LastChatRequestId { get; set; }
         public string RemoteEndPoint { get; }
 
         public bool IsAuthenticated => !string.IsNullOrEmpty(UserId);

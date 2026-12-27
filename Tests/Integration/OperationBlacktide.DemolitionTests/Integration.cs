@@ -32,6 +32,7 @@ static class Integration
                 ma=sa.Match;mb=sb.Match;if(ma!=null&&mb!=null)break;await Task.Delay(250);
             }
             Assert(ma!=null&&mb!=null&&ma.MatchId==mb.MatchId,"shared match after 30 seconds");
+            Assert(ma.MapId==MapCatalog.AmberSouk&&mb.MapId==ma.MapId,"both seats assigned to Amber Souk");
             Assert(ma.Seats.Count(s=>s.IsBot)==8,"eight real server bots");
             Console.WriteLine("MATCH_ALLOCATED elapsed="+timer.Elapsed.TotalSeconds.ToString("F1"));
             using var ca=new DemolitionConnection();using var cb=new DemolitionConnection();
@@ -58,7 +59,7 @@ static class Integration
             Assert(disconnected.Length==0,"no transport errors: "+disconnected);Assert(count>100,"continuous snapshots");
             Assert(saLast.Actors.Length==10&&sbLast.Actors.Length==10,"ten avatars in both snapshots");
             Assert(purchased&&saLast.Actors.Single(p=>p.Motion.Id==ca.PlayerId).Money==moneyBefore-650,"authoritative buy deduction");
-            Assert(startX!=null&&saLast.Actors.Where(p=>p.Motion.IsBot).Any(p=>Math.Abs(p.Motion.X-startX[p.Motion.Id])>.5f),"bots navigate on Dust II");
+            Assert(startX!=null&&saLast.Actors.Where(p=>p.Motion.IsBot).Any(p=>Math.Abs(p.Motion.X-startX[p.Motion.Id])>.5f),"bots navigate on Amber Souk");
             int id=ca.PlayerId,life=saLast.Actors.Single(p=>p.Motion.Id==id).Motion.Life;
             ca.Dispose();await Task.Delay(500);
             ma=(await a.Request(LobbyAction.Reconnect)).Match;

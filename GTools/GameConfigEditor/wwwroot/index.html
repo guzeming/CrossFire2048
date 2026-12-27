@@ -1,6 +1,41 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blacktide · 配置工作台</title><link rel="stylesheet" href="style.css"></head>
-<body><header><div><span class="eyebrow">OPERATION BLACKTIDE</span><h1>配置工作台</h1></div><span class="badge">本地 · 引擎独立</span></header>
-<main><aside><h2>配置目录</h2><nav id="files"></nav><label for="search">查找武器</label><input id="search" placeholder="输入武器 ID"><nav id="items"></nav></aside>
-<section><div class="toolbar"><div><span class="eyebrow" id="path"></span><h2 id="title">加载配置…</h2></div><div><button id="reload">重新加载</button><button class="primary" id="save">保存并导出</button></div></div>
-<p class="hint">编辑公共配置；玩法与武器规则由客户端和服务端共用。保存后重新进入玩法以加载新配置。</p><p id="status" role="status"></p><form id="fields"></form><details><summary>查看配置 JSON</summary><pre id="json"></pre></details></section></main><script src="app.js"></script></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Blacktide · 配置工作台</title>
+  <link rel="stylesheet" href="style.css?v=tables-2">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">B</span><div><span class="eyebrow">OPERATION BLACKTIDE</span><h1>配置工作台</h1></div></div>
+    <a href="assistant.html" class="badge">AI 助手知识 ↗</a>
+    <span class="badge"><span aria-hidden="true">●</span> 本地配置</span>
+  </header>
+  <main>
+    <aside>
+      <h2 class="sidebar-title">数据表 <span id="table-count"></span></h2>
+      <nav id="files" aria-label="配置数据表"></nav>
+      <div class="sidebar-note"><strong>一行一条配置</strong><p>每张表独立编号，从 1 开始。<br>ID 固定保存，排序不改变编号。</p></div>
+    </aside>
+    <section class="workspace" aria-labelledby="title">
+      <div class="toolbar">
+        <div><div class="eyebrow" id="path">GConfig</div><div class="title-line"><h2 id="title">加载配置…</h2><span id="record-count" class="count-badge"></span></div></div>
+        <div class="actions"><button id="reload" disabled>重新加载</button><button id="save" class="primary" disabled>保存并导出</button></div>
+      </div>
+      <div class="sheet-tools">
+        <label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="搜索配置" placeholder="搜索 ID、名称或配置标识" autocomplete="off" disabled></label>
+        <span class="editing-hint">直接编辑单元格 <span>·</span> Enter 下一行 <span>·</span> Ctrl + S 保存</span>
+      </div>
+      <div class="sheet" id="sheet" tabindex="0" aria-label="配置表格，可横向滚动">
+        <table id="grid"><caption class="sr-only">配置字段为列，每条配置为一行</caption><thead id="columns"></thead><tbody id="rows"></tbody></table>
+        <div id="empty" hidden>没有匹配的配置，试试其他名称或 ID。</div>
+      </div>
+      <div class="sheet-footer"><span id="visible-count"></span><span id="status" role="status" aria-live="polite">正在加载…</span></div>
+      <p class="hint">保存后重新进入玩法生效。浅色单元格可编辑，修改会高亮显示；ID 与配置标识保持固定。</p>
+      <details id="json-details"><summary>查看配置 JSON</summary><pre id="json"></pre></details>
+    </section>
+  </main>
+  <script src="app.js?v=tables-2"></script>
+</body>
+</html>

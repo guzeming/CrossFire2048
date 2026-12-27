@@ -1,3 +1,5 @@
+using OperationBlacktide.Shared.Battle;
+using OperationBlacktide.Shared.AI;
 using System;
 using System.Linq;
 using OperationBlacktide.Simulation;
@@ -13,28 +15,44 @@ namespace OperationBlacktide.EditorTools
         [Serializable] sealed class Layout
         {
             public Spawn[] attackSpawns, defendSpawns;
+            public Vector3[] sites;
             public DemolitionRoute[] routes;
             public DemolitionHold[] holds;
         }
-        public static Vector3[] FindSites(GameObject map)
+        static Layout Read(string mapId)
         {
-            var marks = map.GetComponentsInChildren<Renderer>().Where(r => r.sharedMaterials.Any(m => m != null && m.name.Contains("bombsite_x_spray")))
-                .Select(r => r.bounds.center).OrderByDescending(p => p.z).ToArray();
-            if (marks.Length != 2) throw new InvalidOperationException("Expected both imported Dust II bombsite floor markings; found " + marks.Length);
-            return marks;
+            var source = AssetDatabase.LoadAssetAtPath<TextAsset>(MapCatalog.Get(mapId).ArtPath + "/DemolitionLayout.json");
+            if (source == null) throw new InvalidOperationException("Missing tactical layout: " + mapId);
+            return JsonUtility.FromJson<Layout>(source.text);
         }
-        public static DemolitionMap Configure(GameObject map, Vector3[] marks)
+        public static Vector3[] ArenaSpawns(string mapId)
+        {
+            var layout = Read(mapId);
+            // Arena alternates teams by slot. Mirror the front row around mid so only
+            // demolition uses the deeper north spawn that compensates for the two sites.
+            if (mapId == MapCatalog.AmberSouk)
+                return Enumerable.Range(0, BattleProtocol.MaxPlayers)
+                    .Select(slot => {
+                        var point = layout.attackSpawns[slot / 2].position;
+                        if (slot % 2 != 0) point.z = -point.z;
+                        return point;
+                    }).ToArray();
+            return layout.attackSpawns.Take(4).Concat(layout.defendSpawns.Take(4)).Select(s => s.position).ToArray();
+        }
+        public static Vector3[] FindSites(string mapId = MapCatalog.Default) => Read(mapId).sites;
+        public static DemolitionMap Configure(GameObject map, Vector3[] marks, string mapId = MapCatalog.Default)
         {
             var rules = map.AddComponent<DemolitionMap>();
-            var source = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Art/Maps/DustII/DemolitionLayout.json");
-            if (source == null) throw new InvalidOperationException("Missing Dust II tactical layout.");
-            var layout = JsonUtility.FromJson<Layout>(source.text);
+            var layout = Read(mapId);
             rules.AttackSpawns = layout.attackSpawns.Select(s => SpawnFloor(s.position)).ToArray();
             rules.DefendSpawns = layout.defendSpawns.Select(s => SpawnFloor(s.position)).ToArray();
             rules.AttackYaw = layout.attackSpawns.Select(s => s.yaw).ToArray();
             rules.DefendYaw = layout.defendSpawns.Select(s => s.yaw).ToArray();
             Vector3 connectedOrigin = rules.AttackSpawns[0];
-            rules.Sites = marks.Select(p => WalkableConnected(p, 8, connectedOrigin)).ToArray();
+            // The painted circles on this flat layout must coincide with the server's plant zones.
+            float siteSnapRadius = mapId == MapCatalog.AmberSouk ? .15f : 8f;
+            rules.Sites = marks.Select(p => WalkableConnected(p, siteSnapRadius, connectedOrigin)).ToArray();
+            if (layout.routes == null || layout.holds == null) BuildTactics(layout, rules, MapCatalog.Get(mapId).Name);
             rules.OpeningRoutes = layout.routes;
             foreach (var route in rules.OpeningRoutes)
             {
@@ -50,16 +68,35 @@ namespace OperationBlacktide.EditorTools
             rules.Validate(); Debug.Log("DEMOLITION_MAP_PASS sites=" + string.Join(" / ", rules.Sites.Select(p => p.ToString("F2"))));
             return rules;
         }
+        static void BuildTactics(Layout layout, DemolitionMap rules, string mapName)
+        {
+            layout.routes = Enum.GetValues(typeof(OpeningLane)).Cast<OpeningLane>().Select(lane =>
+            {
+                int i = (int)lane, site = i == 2 || i == 3 || i == 6 || i == 7 ? 1 : 0;
+                Vector3 start = i < 4 ? rules.AttackSpawns[i % rules.AttackSpawns.Length] : rules.DefendSpawns[(i - 4) % rules.DefendSpawns.Length];
+                var path = new NavMeshPath();
+                if (!NavMesh.CalculatePath(start, rules.Sites[site], NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete)
+                    throw new InvalidOperationException(mapName + " opening route is disconnected: " + lane);
+                return new DemolitionRoute { lane = lane, name = mapName + " " + (site == 0 ? "A" : "B") + " / " + lane,
+                    site = site, waypoints = path.corners.Skip(1).ToArray(), lookAt = rules.Sites[site] };
+            }).ToArray();
+            layout.holds = Enumerable.Range(0, 10).Select(i =>
+            {
+                int site = i / 5; float angle = i % 5 * Mathf.PI * .4f;
+                var near = rules.Sites[site] + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * 3;
+                return new DemolitionHold { site = site, position = WalkableConnected(near, 5, rules.AttackSpawns[0]), lookAt = rules.Sites[site] };
+            }).ToArray();
+        }
         static Vector3 SpawnFloor(Vector3 source)
         {
             if (!Physics.Raycast(source + Vector3.up, Vector3.down, out var ground, 3,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || ground.normal.y < .85f ||
                 !NavMesh.SamplePosition(ground.point, out var nav, .75f, NavMesh.AllAreas))
-                throw new InvalidOperationException("Original Dust II spawn has no walkable floor: " + source);
+                throw new InvalidOperationException("Map spawn has no walkable floor: " + source);
             var p = nav.position + Vector3.up * .08f;
             if (Physics.CheckCapsule(p + Vector3.up * .35f, p + Vector3.up * 1.45f, .35f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                throw new InvalidOperationException("Original Dust II spawn is obstructed: " + source);
+                throw new InvalidOperationException("Map spawn is obstructed: " + source);
             return p;
         }
         static Vector3 WalkableConnected(Vector3 near, float radius, Vector3 origin)
@@ -75,7 +112,15 @@ namespace OperationBlacktide.EditorTools
             foreach (var candidate in candidates.OrderBy(p => (p-near).sqrMagnitude))
                 if (NavMesh.CalculatePath(origin, candidate, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete)
                     return candidate + Vector3.up * .08f;
-            throw new InvalidOperationException("No reachable navigation near demolition location " + near);
+            if (NavMesh.SamplePosition(near, out var target, radius, NavMesh.AllAreas))
+            {
+                NavMesh.CalculatePath(origin, target.position, NavMesh.AllAreas, path);
+                string forward = string.Join("; ", path.corners.Select(p => p.ToString("F3")));
+                NavMesh.CalculatePath(target.position, origin, NavMesh.AllAreas, path);
+                throw new InvalidOperationException("Disconnected demolition navigation near " + near +
+                    "; forward=" + forward + "; reverse=" + string.Join("; ", path.corners.Select(p => p.ToString("F3"))));
+            }
+            throw new InvalidOperationException("No navigation surface near demolition location " + near);
         }
     }
 }

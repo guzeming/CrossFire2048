@@ -1,5 +1,4 @@
 using OperationBlacktide.Client.Gameplay.Characters;
-using OperationBlacktide.Client.Gameplay.Cameras;
 using OperationBlacktide.Shared.Combat;
 using System.Collections.Generic;
 using UnityEngine;
@@ -113,8 +112,6 @@ namespace OperationBlacktide.Client.Gameplay.Combat
             fireElapsed = 0;
             alternateFire = alternate && definition.alternateFireAnimation != null;
             FireAnimationsPlayed++;
-            if (character != null && character.ViewCamera != null)
-                character.ViewCamera.GetComponent<TopDownCameraController>()?.ApplyFirstPersonRecoil(character, definition);
         }
 
         private void OnAmmoChanged()
@@ -199,8 +196,6 @@ namespace OperationBlacktide.Client.Gameplay.Combat
 
         public void ResetPresentation()
         {
-            if (character != null && character.ViewCamera != null)
-                character.ViewCamera.GetComponent<TopDownCameraController>()?.ResetFirstPersonRecoil(character);
             fireElapsed = float.MaxValue; alternateFire = false; wasReloading = false; nextCue = 0; PresentedReloadProgress = 0;
             if (reloadAudio != null) reloadAudio.Stop();
             audioPaused = false;

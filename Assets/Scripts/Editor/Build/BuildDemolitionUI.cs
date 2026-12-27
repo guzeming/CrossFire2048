@@ -14,7 +14,7 @@ namespace OperationBlacktide.EditorTools
         [MenuItem("Operation Blacktide/Demolition/Build lobby panel")]
         public static void Build()
         {
-            const string previewPath="Assets/UI/Art/Demolition/DustIIOverview.png";
+            var previewPath=BuildMapSelectionUI.DefaultPreviewPath;
             if(!File.Exists(previewPath))RenderMapPreview(previewPath);
             var root=new GameObject("DemolitionPanel",typeof(RectTransform));
             try
@@ -42,7 +42,7 @@ namespace OperationBlacktide.EditorTools
                 RenderSettings.ambientLight=new Color(.58f,.62f,.66f);RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
                 var camera=new GameObject("Preview camera").AddComponent<Camera>();
                 SceneManager.MoveGameObjectToScene(camera.gameObject,scene);camera.scene=scene;
-                camera.transform.position=new Vector3(-38,27,-6);camera.transform.LookAt(new Vector3(-65,1,-8));
+                camera.transform.position=new Vector3(40,19,-4);camera.transform.LookAt(new Vector3(51,1.7f,8));
                 camera.fieldOfView=64;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.38f,.47f,.54f);
                 target=new RenderTexture(860,392,24);camera.targetTexture=target;camera.Render();
                 RenderTexture.active=target;pixels=new Texture2D(860,392,TextureFormat.RGB24,false);pixels.ReadPixels(new Rect(0,0,860,392),0,0);pixels.Apply();

@@ -4,6 +4,8 @@
 
 大厅选择爆破模式，点击进入游戏，打开匹配 / 开房面板。组队用六位队伍号邀请；房间支持公开列表、六位房间号、密码、私密、选边、准备、转让房主、踢出未开局成员。标准房间需十名真人；自定义房间也可显式允许 AI，由房主在全员准备后发起五秒开局倒计时。
 
+默认地图为 **琥珀集市**（`amber-souk-v1`）。大厅也可选择「测试-靶场」。普通匹配按队长选择的地图组队，各队至少需要一张共同地图才能同局。自定义房间采用房主的选图。服务端开局时从候选地图中确定一张，重连时沿用原地图。
+
 普通匹配支持 1–5 人完整组队。十名真人凑齐可提前开局；未开启 AI 补齐的玩家有十五秒确认，已开启者自动确认。有人拒绝或超时，已全部确认的队伍保留等待优先级重新排队。确认阶段锁定队伍名单，且不会延长已开启 AI 队伍的三十秒期限。
 
 开启「允许 AI 补齐」后，从服务端接受排队的单调时间起等待三十秒，再固定真人名单，用 AI 补足两边各五人。只选择也允许 AI 的其他队伍；关闭开关的队伍继续等真人。撤销或队伍变更取消原计时。超时发起开局，战斗进程启动和地图加载另计。
@@ -29,7 +31,7 @@ dotnet build GServer/OperationBlacktide.Server -c Release
 - `GServer/.../Demolition`：组队、匹配、房间权限、准备倒计时和进程分配。
 - `GBattleServer/DemolitionServerHost`：验证名单、接收指令，适配物理、导航、出生和网络快照。
 - `GClient/.../Demolition`：大厅面板、网关、客户端运动预测、BattleAvatar、HUD、购买和队友观战。
-- `GSimulation/DemolitionMap`：Unity 地图 / 交互可达性适配。出生点来自原始 Dust II 标准出生实体，A/B 点从地面标记生成；烘焙时验证落地、通路和胶囊不穿模。出生池、路线入口与守点朝向配置在 `Assets/Art/Maps/DustII/DemolitionLayout.json`。
+- [DemolitionMap](../Assets/Scripts/GSimulation/Runtime/Maps/DemolitionMap.cs) 负责地图与交互可达性判定。琥珀集市的出生位、包点、进攻路线与守点朝向来自 [DemolitionLayout.json](../Assets/Art/Maps/AmberSouk/DemolitionLayout.json)。构建时检查出生位落地、胶囊空间与导航连通性。
 
 `GConfig/DemolitionRules.json` 是回合数值来源，配置导入器导出到 `Assets/Resources/Config`；规则验证不依赖 Unity。角色生命和武器实例复用共享 Character / Weapon 组件，表现复用 BattleAvatar。
 
@@ -43,9 +45,11 @@ dotnet build GServer/OperationBlacktide.Server -c Release
 
 AI 在服务器输出与真人相同的移动、瞄准、攻击、换弹指令，并按资金购买、前往 A/B 点、拾取炸弹、安装与拆除。基础战斗感知复用共享 AIController；当前没有声音/烟雾感知、高阶协同战术、动态段位难度或投掷物战术。
 
-开局使用原地图的 15 个 T 出生候选、5 个 CT 出生候选，每回合按对局种子重排五个席位，半场按实际攻防换出生区域。共享 `DemolitionTactics` 根据出生点到路线入口的 NavMesh 路程分配职责：T 可走 A 大夹 A 小、A 小主攻、B 洞夹中路或 B 洞快攻；CT 固定 2A / 2B / 1 中路，具体谁去哪个位置由出生优势决定。同等可行的计划按回合变化，持包者随主攻组，入口与支援错开起步。
+琥珀集市的爆破模式双方各有 **5 个出生位**。按 Unity 的 (X, Z) 坐标，进攻方在南侧，以 (8, −47) 为中心，防守方在北侧，以 (1.6, 62) 为中心。每回合按对局种子重排席位，半场换边后双方交换出生区域。A 货场中心为 (−52, 10)，B 内院中心为 (52, 9)，下包半径均为 3.5 米。路线和静态到点时间见[琥珀集市地图说明](../GTools/Maps/AmberSouk/README.md)。
 
-`DemolitionBotNavigation` 按路线关键点逐段前进，局部重新寻路不会直接跳到包点而绕回中门。防守者到位后看住入口，战斗感知不再把角色拖去追敌；短暂交火结束后继续原路线。队友靠近时减速/侧移。掉包只派一名存活人机取回；下包后 T 分散守点，CT 指派一人拆包、其余支援，死亡后重新选人。手枪/步枪换弹按当前弹匣容量判断，机器人射击同时考虑目标高差。
+`DemolitionTactics` 根据出生位到路线入口的 NavMesh 路程分配职责。进攻 A 时可分别从码头长街和船厂短巷推进，进攻 B 时可走布市折巷和染坊侧门。持包者随主攻组，突入与支援人员错开起步。防守方安排两人守 A、两人守 B、一人负责中路机动。
+
+`DemolitionBotNavigation` 按路线关键点逐段前进，局部重新寻路时仍保留下一处路线目标。防守者到位后看住入口，短暂交火结束后继续原路线。队友靠近时减速或侧移。掉包只派一名存活人机取回。下包后 T 分散守点，CT 指派一人拆包，其余支援，死亡后重新选人。手枪和步枪按当前弹匣容量判断换弹时机。
 
 开局后固定十个席位，不从队列补入陌生玩家。原玩家可返回大厅重连，保留原角色、生命和装备；死亡玩家等待下回合。连续断线三分钟判为弃赛，开放剩余真人一致投降。加载等待 120 秒超时则异常结束。对局结束返回原好友队伍或自定义房间，房间重新准备。
 
@@ -57,11 +61,9 @@ CS 原声包括取出 C4、启动、按键、安装完成、开始拆除、拆�
 
 资源位于 `Assets/Art/Demolition`，运行时引用位于 `Assets/Resources/Gameplay/Demolition/Presentation.asset`。重建源动画使用 `ArtSource/CS2Imports/Scripts/export_demolition_actions.py`（Blender），音频使用同目录 `prepare_demolition_audio.py`，然后执行 Unity 菜单 `OperationBlacktide/Demolition/Build C4 Presentation`。已有资源可直接使用，无需原始 CS 安装。
 
-`GTools/verify-demolition-presentation.ps1` 在独立 Unity 工程检查两个阵营骨架、动作、模型落地、交互取消、拆弹器时长、换装备恢复、完成音效去重和回合重置，并生成携带／安装／落地／拆除截图。
-
 ## 边界
 
-当前为普通爆破首版，没有排位、赛季、加时、选图禁图或反作弊系统。组队匹配按等待时间、组队规模与隐藏实力分组合，不拆好友队伍；实力搜索窗口从 250 分起随等待放宽，比较双方平均分与最高分差异，优先相同组队规模。隐藏 Elo 初始 1000，K=32，仅完整真人普通匹配结算，AI 局、自定义房与异常局不改变分数；按账号持久化。尚未实现跨区域延迟筛选或好友关系数据库，邀请通过队伍号/房间号完成。AI 对局带独立标记，不提供排位积分。
+当前为普通爆破首版，没有排位、赛季、加时、赛前轮流禁选地图或反作弊系统。组队匹配按等待时间、组队规模与隐藏实力分组合，不拆好友队伍。实力搜索窗口从 250 分起随等待放宽，比较双方平均分与最高分差异，优先相同组队规模。隐藏 Elo 按账号持久化，初始 1000，K=32，仅完整真人普通匹配结算。AI 局、自定义房与异常局不改变分数。尚未实现跨区域延迟筛选或好友关系数据库，邀请通过队伍号或房间号完成。AI 对局带独立标记，不提供排位积分。
 
 武器经济只覆盖上述首批装备，不包含完整 CS 商店、武器掉落拾取、战术暂停、投掷物网络同步或爆炸范围伤害。当前网络快照同步完整位置，客户端只允许己方死亡观战；未实现服务器视野裁剪。公网部署、竞技公平性与容量扩展需单独完成。
 
@@ -70,9 +72,7 @@ CS 原声包括取出 C4、启动、按键、安装完成、开始拆除、拆�
 ```powershell
 dotnet run --project Tests/Integration/OperationBlacktide.DemolitionTests
 dotnet run --project Tests/Integration/OperationBlacktide.DemolitionTests -- --integration
-./GTools/verify-demolition-client.ps1
 dotnet run --project Tests/Core/CoreValidation.csproj -- .
-./GTools/verify-demolition-tactics.ps1
 dotnet run --project Tests/Integration/OperationBlacktide.DemolitionTests -- --tactics
 ```
 
@@ -80,10 +80,9 @@ dotnet run --project Tests/Integration/OperationBlacktide.DemolitionTests -- --t
 
 纯逻辑测试覆盖三十秒前后、真人提前开局、开关隔离、五人组队不拆、取消与重排、确认超时与名单锁定、隐藏实力分持久化与幂等结算、密码、权限、房主迁移、开局锁定、准备清除、购买校验、炸弹交互/掉落/拾取、全灭后炸弹继续、半场重置、13 分结束、12:12 和加载超时。
 
-联通测试使用临时账号与随机端口，覆盖真实账号服排队、战斗进程分配、两客户端十人快照、八名 AI 导航、购买扣款和原角色重连。UI 验证从实际登录场景进入大厅，点击匹配与开房按钮，检查战斗 HUD 和返回重连，并保存截图到独立验证目录。
+联通测试使用临时账号与随机端口，覆盖真实账号服排队、战斗进程分配、两客户端十人快照、八名 AI 导航、购买扣款和原角色重连。
 
-战术验证在独立 Unity 副本烘焙布局，并让真实 CharacterController 走完九条路线；核心测试覆盖出生分配、回合变化、持包协同、守位与手枪换弹。`--tactics` 用随机端口运行两场九个人机对局，检查双方出生区域、每名人机离开出生区、路线推进和交火，输出逐角色位置 CSV。服务日志 `BOT_OPENING` 记录每回合计划、角色分工和出生位置。修改布局或 AI 后需重新构建 Demolition 服务端；运行中的旧对局不会热更新。
-
+核心测试覆盖出生分配、回合变化、持包协同、守位与手枪换弹。`--tactics` 用随机端口运行两场九个人机对局，检查双方出生区域、每名人机离开出生区、路线推进和交火，输出逐角色位置 CSV。服务日志 `BOT_OPENING` 记录每回合计划、角色分工和出生位置。修改布局或 AI 后需重新构建 Demolition 服务端；运行中的旧对局不会热更新。
 
 ## 战斗交互与匹配反馈（2026-10-08）
 

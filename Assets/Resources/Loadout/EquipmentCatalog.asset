@@ -14,60 +14,60 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   agents:
   - id: ctm_fbi
-    displayName: FBI
+    displayName: "\u6298\u5149"
     team: 1
     prefab: {fileID: 5325638142810992320, guid: 9263ab9feaae9e0499c22af07c070932,
       type: 3}
     portrait: {fileID: 21300000, guid: bb7bc00d1bfb5d340b033b117a43eae3, type: 3}
   - id: ctm_gendarmerie_varianta
-    displayName: "\u6CD5\u56FD\u5BAA\u5175"
+    displayName: "\u9752\u74F7"
     team: 1
     prefab: {fileID: 4616838353945851957, guid: c7e1fe4afbf69164c8d0cdfc20238470,
       type: 3}
     portrait: {fileID: 21300000, guid: 672472238478f444e9f50a0ecf36a036, type: 3}
   - id: ctm_sas
-    displayName: SAS
+    displayName: "\u7834\u6D6A"
     team: 1
     prefab: {fileID: 6505682787434067021, guid: 3b2b102338a7dfb45aced07b260945cb,
       type: 3}
     portrait: {fileID: 21300000, guid: 60f9833091eeb34498d8f4adf539c543, type: 3}
   - id: ctm_st6_variante
-    displayName: "\u6D77\u8C79\u516D\u961F"
+    displayName: "\u8D64\u96BC"
     team: 1
     prefab: {fileID: 177140955386441511, guid: 48f3fd017c82c0b4c83bbaf5db59cf65, type: 3}
     portrait: {fileID: 21300000, guid: 1cc1eabe47a81e546b7ad7b377435473, type: 3}
   - id: ctm_swat_variante
-    displayName: SWAT
+    displayName: "\u591C\u5F26"
     team: 1
     prefab: {fileID: 6110983162799294967, guid: 1388abf70f2739f4b98e5144bd30da5a,
       type: 3}
     portrait: {fileID: 21300000, guid: 62b1103ce6ce64740b0359033106bab5, type: 3}
   - id: tm_balkan_variantf
-    displayName: "\u5DF4\u5C14\u5E72\u6218\u58EB"
+    displayName: "\u7834\u6D6A"
     team: 2
     prefab: {fileID: 1149237429112199897, guid: c15fcdad141ecb6458925657b2925bb9,
       type: 3}
     portrait: {fileID: 21300000, guid: 19abe5a64d777fc4e815c53677a0995f, type: 3}
   - id: tm_jungle_raider_varianta
-    displayName: "\u4E1B\u6797\u7A81\u88AD\u8005"
+    displayName: "\u9752\u74F7"
     team: 2
     prefab: {fileID: 8559765625195542273, guid: 1cd4e9c31616bbe4b89953eafc6f7186,
       type: 3}
     portrait: {fileID: 21300000, guid: 681c08f90036fd142b3fa50b78832d80, type: 3}
   - id: tm_leet_varianta
-    displayName: "\u7CBE\u82F1\u5206\u5B50"
+    displayName: "\u6298\u5149"
     team: 2
     prefab: {fileID: 6758249890078888926, guid: e6e1d584387f7cf43bac72c55f7de5b8,
       type: 3}
     portrait: {fileID: 21300000, guid: 658f38e2548ee33478c67d858a2e07a1, type: 3}
   - id: tm_phoenix
-    displayName: "\u51E4\u51F0\u6218\u58EB"
+    displayName: "\u8D64\u96BC"
     team: 2
     prefab: {fileID: 6915100327327997085, guid: 0f4cbbdc9ee1b0646acfeb369ab88bfd,
       type: 3}
     portrait: {fileID: 21300000, guid: 1d610faa9d9fe5747aceea87c2c839c4, type: 3}
   - id: tm_professional_varf
-    displayName: "\u4E13\u4E1A\u4EBA\u58EB"
+    displayName: "\u591C\u5F26"
     team: 2
     prefab: {fileID: 8288516007946636189, guid: 47e8c6e13affd254fa50dac3035fd0a2,
       type: 3}

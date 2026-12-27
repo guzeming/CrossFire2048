@@ -10,7 +10,7 @@ namespace OperationBlacktide.Client.Network
     {
         readonly NetManager network;
         NetPeer peer;
-        string matchId;
+        string matchId, mapId;
         bool disposed;
         public int PlayerId { get; private set; }
         public uint LastSequence { get; private set; }
@@ -32,8 +32,8 @@ namespace OperationBlacktide.Client.Network
                     switch(kind)
                     {
                         case DemolitionPacket.Welcome:
-                            int id=r.ReadInt32();string match=r.ReadString();uint seq=r.ReadUInt32();BattleProtocol.End(r);
-                            if(match!=matchId||id<1||id>10)throw new InvalidDataException("wrong_match");PlayerId=id;LastSequence=seq;break;
+                            int id=r.ReadInt32();string match=r.ReadString();uint seq=r.ReadUInt32();string map=r.ReadString();BattleProtocol.End(r);
+                            if(map!=mapId||match!=matchId||id<1||id>10)throw new InvalidDataException("wrong_match");PlayerId=id;LastSequence=seq;break;
                         case DemolitionPacket.Snapshot:Snapshot?.Invoke(DemolitionProtocol.Snapshot(r));break;
                         case DemolitionPacket.Shot:
                             int shooter=r.ReadInt32(),hit=r.ReadInt32();var a=DemolitionProtocol.Point(r);var b=DemolitionProtocol.Point(r);BattleProtocol.End(r);Shot?.Invoke(shooter,hit,a,b);break;
@@ -45,7 +45,7 @@ namespace OperationBlacktide.Client.Network
             };
         }
         public void Connect(MatchAssignment match)
-        {matchId=match.MatchId;if(!network.Start())throw new IOException("Cannot open socket");peer=network.Connect(match.Host,match.Port,match.Ticket);}
+        {mapId=MapCatalog.Get(match.MapId).Id;matchId=match.MatchId;if(!network.Start())throw new IOException("Cannot open socket");peer=network.Connect(match.Host,match.Port,match.Ticket);}
         public void Poll()=>network.PollEvents();
         public void Input(BattleInput command,bool interact,DemolitionPoint? aimPoint=null)
         {if(Ready)peer.Send(DemolitionProtocol.Input(command,interact,aimPoint),DeliveryMethod.Sequenced);}

@@ -10,6 +10,7 @@ namespace OperationBlacktide.Client.Network
     {
         private readonly NetManager network;
         private NetPeer peer;
+        private readonly string expectedMap;
         private bool disposed, disconnectReported;
         public int PlayerId { get; private set; }
         public int Ping => peer?.Ping ?? 0;
@@ -17,8 +18,9 @@ namespace OperationBlacktide.Client.Network
         public event Action<int, BattleState[]> Snapshot;
         public event Action<int, int, float[]> Shot;
         public event Action<string> Disconnected;
-        public BattleConnection()
+        public BattleConnection(string mapId = MapCatalog.Default)
         {
+            expectedMap = MapCatalog.Get(mapId).Id;
             var listener = new EventBasedNetListener();
             network = new NetManager(listener) { AutoRecycle = true, IPv6Enabled = false, PingInterval = 500, DisconnectTimeout = 5000 };
             listener.PeerDisconnectedEvent += (p, reason) => ReportDisconnect(reason.Reason.ToString());
@@ -32,7 +34,7 @@ namespace OperationBlacktide.Client.Network
                     {
                         case BattlePacket.Welcome:
                             int playerId = r.ReadInt32(); r.ReadInt32();
-                            if (r.ReadString() != BattleProtocol.MapId) throw new InvalidDataException("Map version mismatch");
+                            if (r.ReadString() != expectedMap) throw new InvalidDataException("Map version mismatch");
                             BattleProtocol.End(r); dispatch = () => PlayerId = playerId; break;
                         case BattlePacket.Snapshot:
                             int tick = r.ReadInt32(), count = r.ReadByte();

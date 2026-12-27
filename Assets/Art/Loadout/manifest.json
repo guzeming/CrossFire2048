@@ -2,406 +2,140 @@
   "agents": [
     {
       "id": "ctm_fbi",
-      "name": "FBI",
+      "name": "折光",
       "team": 1,
       "materials": [
         {
-          "name": "ctm_fbi_v2_body_varianta",
-          "color": "65263263590ba08b639f.png",
-          "normal": "30f312ecb9fb2dcdade8.png",
-          "orm": "1ef567adf87ac80fc36f.png"
-        },
-        {
-          "name": "ctm_fbi_v2_hat_glasses_radio_varianta",
-          "color": "089811d3f912d5687140.png",
-          "normal": "489914769c2794d55f63.png",
-          "orm": "0497db3cf92de19d51ac.png"
-        },
-        {
-          "name": "ctm_fbi_v2_head",
-          "color": "b77989ea9c117d8d38e6.png",
-          "normal": "94ab9ebce1baf3169236.png",
-          "orm": "0647e123e7d317a7d21a.png"
-        },
-        {
-          "name": "ctm_fbi_v2_lower_body_variantb",
-          "color": "f83f635a234ba5df2b02.png",
-          "normal": "73c3148daf898d36026c.png",
-          "orm": "84b8913e4b386859b3d1.png"
-        },
-        {
-          "name": "glove_hardknuckle_black",
-          "color": "67a4229a913ad1b16146.png",
-          "normal": "2454904008e64d88948a.png",
-          "orm": "304310b1f55907832b3f.png"
-        },
-        {
-          "name": "w_eq_defuser",
-          "color": "91f2ccf3674e0ef6bdcd.png",
-          "normal": "9c1e94a9dbd505bea382.png",
-          "orm": "9c2bb87e48b8dac44be9.png"
+          "name": "A2_Palette",
+          "color": "A2_CT.png",
+          "normal": "",
+          "orm": ""
         }
       ],
-      "boneRemaps": {
-        "jiggle_back_micropouches": "spine_3"
-      }
+      "boneRemaps": {}
     },
     {
       "id": "ctm_gendarmerie_varianta",
-      "name": "法国宪兵",
+      "name": "青瓷",
       "team": 1,
       "materials": [
         {
-          "name": "ctm_gendarmerie_medic_head",
-          "color": "31f3492c9b30610b5e8b.png",
-          "normal": "d6deefdd4965f459280d.png",
-          "orm": "9e051fa39148d012d737.png"
-        },
-        {
-          "name": "ctm_gendarmerie_medic_pant",
-          "color": "b5506334b1f9bff9a7cc.png",
-          "normal": "1c96139cb3fef8bfa54c.png",
-          "orm": "549055dd361aad0a350e.png"
-        },
-        {
-          "name": "ctm_gendarmerie_medic_upperbody",
-          "color": "488b0330cdd7b779cc08.png",
-          "normal": "17913d456f60fccc5475.png",
-          "orm": "dd3a1ccb3e4f6f908dc1.png"
-        },
-        {
-          "name": "ctm_gendarmerie_visor_yellow",
-          "color": "62625ee4ca88c27b0325.png",
-          "normal": "c9c25b8c7b6088cbe510.png",
-          "orm": "d44d0bce4e4ba8ee8d0c.png"
-        },
-        {
-          "name": "glove_hardknuckle_black",
-          "color": "67a4229a913ad1b16146.png",
-          "normal": "2454904008e64d88948a.png",
-          "orm": "304310b1f55907832b3f.png"
-        },
-        {
-          "name": "w_eq_defuser",
-          "color": "91f2ccf3674e0ef6bdcd.png",
-          "normal": "9c1e94a9dbd505bea382.png",
-          "orm": "9c2bb87e48b8dac44be9.png"
+          "name": "A8_Palette",
+          "color": "A8_CT.png",
+          "normal": "",
+          "orm": ""
         }
       ],
       "boneRemaps": {}
     },
     {
       "id": "ctm_sas",
-      "name": "SAS",
+      "name": "破浪",
       "team": 1,
       "materials": [
         {
-          "name": "ctm_sas_body",
-          "color": "79aa16a36a53746078c6.png",
-          "normal": "44bb761266ed00c0b113.png",
-          "orm": "1258684993eb442040d0.png"
-        },
-        {
-          "name": "ctm_sas_bodylegs",
-          "color": "91a5859e4392924b7766.png",
-          "normal": "2529e382149dbcf429cc.png",
-          "orm": "500451faec04a0e74ddb.png"
-        },
-        {
-          "name": "ctm_sas_head_gasmask",
-          "color": "8ce6394f9dac349dd771.png",
-          "normal": "cfb717d6c50970ecc99d.png",
-          "orm": "3f45d18d9ea91032521d.png"
-        },
-        {
-          "name": "ctm_sas_lenses",
-          "color": "ec75f755e6cf8e992db4.png",
-          "normal": "c9c25b8c7b6088cbe510.png",
-          "orm": "35eb71b3fb491675051f.png"
-        },
-        {
-          "name": "glove_hardknuckle_black",
-          "color": "67a4229a913ad1b16146.png",
-          "normal": "2454904008e64d88948a.png",
-          "orm": "304310b1f55907832b3f.png"
-        },
-        {
-          "name": "w_eq_defuser",
-          "color": "91f2ccf3674e0ef6bdcd.png",
-          "normal": "9c1e94a9dbd505bea382.png",
-          "orm": "9c2bb87e48b8dac44be9.png"
+          "name": "A1_Palette",
+          "color": "A1_CT.png",
+          "normal": "",
+          "orm": ""
         }
       ],
       "boneRemaps": {}
     },
     {
       "id": "ctm_st6_variante",
-      "name": "海豹六队",
+      "name": "赤隼",
       "team": 1,
       "materials": [
         {
-          "name": "ctm_st6_gen_pant_variante",
-          "color": "217e66c81bceedf9ed7b.png",
-          "normal": "e2b66b8d4a4ca2ecf67a.png",
-          "orm": "437b5006012c3e037ffd.png"
-        },
-        {
-          "name": "ctm_st6_generalist_upperbody",
-          "color": "bb791b6563a1c20b5946.png",
-          "normal": "7c85955d087f06c27ee1.png",
-          "orm": "22c6108a6773ec336a73.png"
-        },
-        {
-          "name": "ctm_st6_night_vision_helmet",
-          "color": "681b63d00644af5c85fe.png",
-          "normal": "bfac6ce50ca764c729e8.png",
-          "orm": "eb0bcf500118fffbe2ae.png"
-        },
-        {
-          "name": "glove_hardknuckle_black",
-          "color": "67a4229a913ad1b16146.png",
-          "normal": "2454904008e64d88948a.png",
-          "orm": "304310b1f55907832b3f.png"
-        },
-        {
-          "name": "w_eq_defuser",
-          "color": "91f2ccf3674e0ef6bdcd.png",
-          "normal": "9c1e94a9dbd505bea382.png",
-          "orm": "9c2bb87e48b8dac44be9.png"
+          "name": "A4_Palette",
+          "color": "A4_CT.png",
+          "normal": "",
+          "orm": ""
         }
       ],
       "boneRemaps": {}
     },
     {
       "id": "ctm_swat_variante",
-      "name": "SWAT",
+      "name": "夜弦",
       "team": 1,
       "materials": [
         {
-          "name": "ctm_swat_lead_head",
-          "color": "d85e43ef11f5080c0563.png",
-          "normal": "f13580d427b0b4ab3217.png",
-          "orm": "0a06267036f142fa03a3.png"
-        },
-        {
-          "name": "ctm_swat_leader_hair",
-          "color": "f1762ac42afb80b0fd9d.png",
-          "normal": "496e103bff3f5bc1a982.png",
-          "orm": "de5e4a3578d32ae57be1.png"
-        },
-        {
-          "name": "ctm_swat_leader_headset",
-          "color": "6b2c47acb807e477a2a8.png",
-          "normal": "8de9e0f0641b57d17210.png",
-          "orm": "11f4df87dd2919e27a8f.png"
-        },
-        {
-          "name": "ctm_swat_leader_pant",
-          "color": "e00f6a4d492254fd6e74.png",
-          "normal": "c09fc16614ed321e8f9b.png",
-          "orm": "aafac01710ab0fa96ff5.png"
-        },
-        {
-          "name": "ctm_swat_leader_upperbody",
-          "color": "4b2dd95c4bbed5bfc7ba.png",
-          "normal": "6c040f04a9b4fae9a9f9.png",
-          "orm": "615617e2ecec51aa6f3c.png"
-        },
-        {
-          "name": "glove_hardknuckle_black",
-          "color": "67a4229a913ad1b16146.png",
-          "normal": "2454904008e64d88948a.png",
-          "orm": "304310b1f55907832b3f.png"
-        },
-        {
-          "name": "w_eq_defuser",
-          "color": "91f2ccf3674e0ef6bdcd.png",
-          "normal": "9c1e94a9dbd505bea382.png",
-          "orm": "9c2bb87e48b8dac44be9.png"
+          "name": "A6_Palette",
+          "color": "A6_CT.png",
+          "normal": "",
+          "orm": ""
         }
       ],
       "boneRemaps": {}
     },
     {
       "id": "tm_balkan_variantf",
-      "name": "巴尔干战士",
+      "name": "破浪",
       "team": 2,
       "materials": [
         {
-          "name": "glove_fullfinger",
-          "color": "48b341c75ec00dbc5e9d.png",
-          "normal": "a4a3c0f9ee3cdf775efa.png",
-          "orm": "9adafd9fb4b7e134c259.png"
-        },
-        {
-          "name": "tm_balkan_v2_body_variantd",
-          "color": "a51835041b0670ea4325.png",
-          "normal": "b5df0edb921a0bd836ed.png",
-          "orm": "2afa2520910199ed0783.png"
-        },
-        {
-          "name": "tm_balkan_v2_head_varianta",
-          "color": "b784450195b51a5b4067.png",
-          "normal": "d19d70cc9d01e6b8c661.png",
-          "orm": "2c14008389df9a46a835.png"
-        },
-        {
-          "name": "tm_balkan_v2_lower_body_variantd",
-          "color": "d502b8f526dd481bb0b3.png",
-          "normal": "11b6033d2532ae6e6f04.png",
-          "orm": "430fdc51caba77aaa5fd.png"
+          "name": "A1_Palette",
+          "color": "A1_T.png",
+          "normal": "",
+          "orm": ""
         }
       ],
       "boneRemaps": {}
     },
     {
       "id": "tm_jungle_raider_varianta",
-      "name": "丛林突袭者",
+      "name": "青瓷",
       "team": 2,
       "materials": [
         {
-          "name": "bare_arm_44",
-          "color": "03d5015759a2d8f70eb6.png",
-          "normal": "10dd463dff0288eac575.png",
-          "orm": "d44d0bce4e4ba8ee8d0c.png"
-        },
-        {
-          "name": "glove_fingerless",
-          "color": "9157e04d0bc09efdd1f4.png",
-          "normal": "50b0cc773ae888e4794a.png",
-          "orm": "f996cb581d335c12e131.png"
-        },
-        {
-          "name": "tm_jungle_raider_body_varianta",
-          "color": "4a693d7589b867b2a130.png",
-          "normal": "966f4ed285dd7c3e039c.png",
-          "orm": "559a447916d09b4aa5b3.png"
-        },
-        {
-          "name": "tm_jungle_raider_head_varianta",
-          "color": "fd434665e8595335daaa.png",
-          "normal": "9ab3f00f458a30938945.png",
-          "orm": "dc486b3b21dc359f29df.png"
-        },
-        {
-          "name": "tm_jungle_raider_pant_varianta",
-          "color": "dda0ae61731753f61f11.png",
-          "normal": "8961e4d584538a8d53a9.png",
-          "orm": "d8b1bb1e4542f4515f19.png"
+          "name": "A8_Palette",
+          "color": "A8_T.png",
+          "normal": "",
+          "orm": ""
         }
       ],
       "boneRemaps": {}
     },
     {
       "id": "tm_leet_varianta",
-      "name": "精英分子",
+      "name": "折光",
       "team": 2,
       "materials": [
         {
-          "name": "bare_arm_55",
-          "color": "aab0a7236ac7e782bb20.png",
-          "normal": "10dd463dff0288eac575.png",
-          "orm": "d44d0bce4e4ba8ee8d0c.png"
-        },
-        {
-          "name": "glove_fingerless",
-          "color": "9157e04d0bc09efdd1f4.png",
-          "normal": "50b0cc773ae888e4794a.png",
-          "orm": "f996cb581d335c12e131.png"
-        },
-        {
-          "name": "tm_leet_v2_body_varianta",
-          "color": "110174bfb84b8f25135b.png",
-          "normal": "c54fa26e565b4244eb74.png",
-          "orm": "58793c759c96d23cea75.png"
-        },
-        {
-          "name": "tm_leet_v2_head_varianta",
-          "color": "469d1dc90bb19980d9f3.png",
-          "normal": "e34ba7956715ae2e24ed.png",
-          "orm": "490abc7812c69ba30479.png"
-        },
-        {
-          "name": "tm_leet_v2_lower_body_varianta",
-          "color": "59a48c10e102af46971d.png",
-          "normal": "c4e9159cee2f26101a62.png",
-          "orm": "ffb19542dd3c11c298cf.png"
+          "name": "A2_Palette",
+          "color": "A2_T.png",
+          "normal": "",
+          "orm": ""
         }
       ],
       "boneRemaps": {}
     },
     {
       "id": "tm_phoenix",
-      "name": "凤凰战士",
+      "name": "赤隼",
       "team": 2,
       "materials": [
         {
-          "name": "bare_arm_133",
-          "color": "223f08d305e59e4ad46c.png",
-          "normal": "10dd463dff0288eac575.png",
-          "orm": "d44d0bce4e4ba8ee8d0c.png"
-        },
-        {
-          "name": "glove_fullfinger",
-          "color": "48b341c75ec00dbc5e9d.png",
-          "normal": "a4a3c0f9ee3cdf775efa.png",
-          "orm": "9adafd9fb4b7e134c259.png"
-        },
-        {
-          "name": "tm_phoenix_v2_balaclava_varianta",
-          "color": "9fb2568acc05a85f0912.png",
-          "normal": "0431b8e0c3beefd5544b.png",
-          "orm": "4b02dcc5e5448dae55e0.png"
-        },
-        {
-          "name": "tm_phoenix_v2_body_variante",
-          "color": "d97fc2b1195d6cb2d819.png",
-          "normal": "27429d99e32a4f2e42c9.png",
-          "orm": "c6b3c3131aad7fbee3b4.png"
-        },
-        {
-          "name": "tm_phoenix_v2_legs_variantb",
-          "color": "c70a9af7c71a4f92f9fc.png",
-          "normal": "247f6187b630b2f57291.png",
-          "orm": "3df3fc9fb1f9f272e66a.png"
+          "name": "A4_Palette",
+          "color": "A4_T.png",
+          "normal": "",
+          "orm": ""
         }
       ],
       "boneRemaps": {}
     },
     {
       "id": "tm_professional_varf",
-      "name": "专业人士",
+      "name": "夜弦",
       "team": 2,
       "materials": [
         {
-          "name": "glove_fullfinger",
-          "color": "48b341c75ec00dbc5e9d.png",
-          "normal": "a4a3c0f9ee3cdf775efa.png",
-          "orm": "9adafd9fb4b7e134c259.png"
-        },
-        {
-          "name": "tm_professional_body_varf",
-          "color": "bfd771349b10a7d8dac2.png",
-          "normal": "72c891b4963df382929e.png",
-          "orm": "3347882db0c0292e0bb5.png"
-        },
-        {
-          "name": "tm_professional_head_varf",
-          "color": "1a45f7b2815810ae5554.png",
-          "normal": "c156f58710eb83ce9765.png",
-          "orm": "4a96bde0ca66819a4467.png"
-        },
-        {
-          "name": "tm_professional_lowerbody_varf",
-          "color": "fbf091421ae1a275ac53.png",
-          "normal": "3dc3b97957ed8dad5042.png",
-          "orm": "57392582a38ce30886c4.png"
-        },
-        {
-          "name": "tm_professional_mask_varf",
-          "color": "f336831b38a617851fd9.png",
-          "normal": "87eac11c553381ad07d2.png",
-          "orm": "a8f6fa315de48f11a3be.png"
+          "name": "A6_Palette",
+          "color": "A6_T.png",
+          "normal": "",
+          "orm": ""
         }
       ],
       "boneRemaps": {}

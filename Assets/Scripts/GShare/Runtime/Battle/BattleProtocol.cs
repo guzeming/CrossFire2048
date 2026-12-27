@@ -24,7 +24,7 @@ namespace OperationBlacktide.Shared.Battle
     public static class BattleProtocol
     {
         public const int Version = 3, TickRate = 60, SnapshotInterval = 3, MaxPlayers = 8;
-        public const string MapId = "dust2-v1";
+        public const string MapId = MapCatalog.Default;
         public const float Step = 1f / TickRate;
         public const int Capacity = 30, Reserve = 90, ReloadTicks = 144, FireTicks = 6, Damage = 25;
         public const int MaxPacket = 1100;

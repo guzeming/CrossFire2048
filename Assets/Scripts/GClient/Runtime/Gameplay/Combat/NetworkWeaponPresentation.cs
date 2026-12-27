@@ -1,4 +1,5 @@
 using OperationBlacktide.Client.Gameplay.Characters;
+using OperationBlacktide.Client.Gameplay.Cameras;
 using UnityEngine;
 
 namespace OperationBlacktide.Client.Gameplay.Combat
@@ -22,6 +23,7 @@ namespace OperationBlacktide.Client.Gameplay.Combat
 
         public void PrepareChange()
         {
+            ResetRecoil();
             SetObjectiveBusy(false);
             if (aim != null) { aim.RestorePose(); aim.enabled = false; }
             if (laser != null) { laser.Hide(); laser.enabled = false; }
@@ -63,7 +65,11 @@ namespace OperationBlacktide.Client.Gameplay.Combat
         public void ConfirmShot(Vector3 origin, Vector3 end)
         {
             if (objectiveBusy || definition == null || effects == null || gun == null) return;
-            LastShotTime = Time.time; actions.ConfirmShot();
+            LastShotTime = Time.time;
+            // Server confirmation owns aim punch; animation availability must not gate it.
+            if (character != null && character.ViewCamera != null)
+                character.ViewCamera.GetComponent<TopDownCameraController>()?.ApplyWeaponRecoil(character, definition);
+            actions?.ConfirmShot();
             // This ray only recovers the impact surface at the authoritative endpoint for VFX.
             // It never decides damage, hit markers, ammunition, or the shot destination.
             var direction = end - origin;
@@ -78,7 +84,18 @@ namespace OperationBlacktide.Client.Gameplay.Combat
         }
 
         public void ResetPresentation()
-        { LastShotTime = float.NegativeInfinity; reloading = false; if (actions != null) { actions.ResetPresentation(); actions.SetNetworkReload(0); } }
+        {
+            ResetRecoil();
+            LastShotTime = float.NegativeInfinity; reloading = false;
+            if (actions != null) { actions.ResetPresentation(); actions.SetNetworkReload(0); }
+        }
+
+        private void ResetRecoil()
+        {
+            if (character != null && character.ViewCamera != null)
+                character.ViewCamera.GetComponent<TopDownCameraController>()?.ResetWeaponRecoil(character);
+        }
+        private void OnDisable() { ResetRecoil(); }
 
         // Objective actions own the hands and full-body pose until the server cancels/completes them.
         public void SetObjectiveBusy(bool busy)

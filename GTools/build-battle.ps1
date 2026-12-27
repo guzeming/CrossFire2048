@@ -26,17 +26,22 @@ $process = Start-Process -FilePath $UnityPath -ArgumentList $arguments -WindowSt
 & (Join-Path $PSScriptRoot 'wait-unity-task.ps1') -Process $process -LogPath $log -TimeoutSeconds 1800
 if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -Pattern 'BATTLE_BUILD_PASS' -Quiet)) { throw "Build failed; see $log" }
 Write-Output '[进度] 98 正在同步构建结果'
-foreach ($name in @('BattleArena.unity', 'BattleArena.unity.meta', 'BattleServer.unity', 'BattleServer.unity.meta')) {
-    Copy-Item -LiteralPath (Join-Path $copy ('Assets/Scenes/' + $name)) -Destination (Join-Path $root 'Assets/Scenes')
-}
 Write-Output "Built $Target. Log: $log"
 foreach ($name in @('DemolitionPanel.prefab', 'DemolitionPanel.prefab.meta')) {
     Copy-Item -LiteralPath (Join-Path $copy ('Assets/Resources/UI/Panels/' + $name)) -Destination (Join-Path $root 'Assets/Resources/UI/Panels')
 }
-$navigation = 'Assets/Art/Maps/DustII/Navigation'
-New-Item -ItemType Directory -Path (Join-Path $root $navigation) -Force | Out-Null
-foreach ($name in @('Navigation.meta', 'Navigation/BattleNavMesh.asset', 'Navigation/BattleNavMesh.asset.meta')) {
-    Copy-Item -LiteralPath (Join-Path $copy ('Assets/Art/Maps/DustII/' + $name)) -Destination (Join-Path $root ('Assets/Art/Maps/DustII/' + $name))
+foreach ($mapName in @('AmberSouk', 'FiringRange')) {
+    foreach ($suffix in @('BattleArena.unity', 'BattleArena.unity.meta', 'BattleServer.unity', 'BattleServer.unity.meta')) {
+        Copy-Item -LiteralPath (Join-Path $copy ('Assets/Scenes/' + $mapName + $suffix)) -Destination (Join-Path $root 'Assets/Scenes')
+    }
+    $navigation = "Assets/Art/Maps/$mapName/Navigation"
+    New-Item -ItemType Directory -Path (Join-Path $root $navigation) -Force | Out-Null
+    foreach ($name in @('Navigation.meta', 'Navigation/BattleNavMesh.asset', 'Navigation/BattleNavMesh.asset.meta')) {
+        Copy-Item -LiteralPath (Join-Path $copy ("Assets/Art/Maps/$mapName/" + $name)) -Destination (Join-Path $root ("Assets/Art/Maps/$mapName/" + $name))
+    }
+    foreach ($suffix in @('Radar.asset', 'Radar.asset.meta', 'Radar.png', 'Radar.png.meta')) {
+        Copy-Item -LiteralPath (Join-Path $copy ("Assets/Resources/Gameplay/$mapName" + $suffix)) -Destination (Join-Path $root 'Assets/Resources/Gameplay')
+    }
 }
 foreach ($name in @('NetworkTracer.mat', 'NetworkTracer.mat.meta')) {
     Copy-Item -LiteralPath (Join-Path $copy ('Assets/Art/Combat/' + $name)) -Destination (Join-Path $root 'Assets/Art/Combat')

@@ -58,10 +58,12 @@ namespace OperationBlacktide.BattleServer
         public void StartServer(string path)
         {
             manifest = JsonUtility.FromJson<DemolitionManifest>(File.ReadAllText(path));
+            manifest.MapId = MapCatalog.Get(manifest.MapId ?? MapCatalog.Default).Id;
             matchSeed = DemolitionTactics.Seed(manifest.MatchId);
             key = File.ReadAllBytes(manifest.KeyFile); if (key.Length != 32) throw new InvalidDataException("Invalid server signing key.");
             stopFile = BattleServerHost.Argument(Environment.GetCommandLineArgs(), "--stop-file", "");
-            arena = ArenaMap.Initialize(); map = FindObjectOfType<DemolitionMap>();
+            arena = ArenaMap.Initialize();
+            if (arena.MapId != manifest.MapId) throw new InvalidDataException("Wrong match map"); map = FindObjectOfType<DemolitionMap>();
             if (map == null) throw new InvalidOperationException("Build demolition map first."); map.Validate();
             var ruleSource = Resources.Load<TextAsset>("Config/DemolitionRules");
             if (ruleSource == null) throw new InvalidOperationException("Import demolition rules before building.");
@@ -99,7 +101,7 @@ namespace OperationBlacktide.BattleServer
                 if (p == null || p.Player.Abandoned || p.Peer != null || completed) { request.Reject(); return; }
                 p.Peer = request.Accept(); if (p.Peer == null) return;
                 game.Teams.Connection(p.Player.Seat.Id, true); p.Inputs.Clear();
-                p.Peer.Send(DemolitionProtocol.Write(DemolitionPacket.Welcome, w => { w.Write(p.Player.Seat.Id); w.Write(manifest.MatchId); w.Write(p.LastSequence); }), DeliveryMethod.ReliableOrdered);
+                p.Peer.Send(DemolitionProtocol.Write(DemolitionPacket.Welcome, w => { w.Write(p.Player.Seat.Id); w.Write(manifest.MatchId); w.Write(p.LastSequence);w.Write(manifest.MapId); }), DeliveryMethod.ReliableOrdered);
             }
             catch (Exception e) when (e is IOException || e is ArgumentException) { request.Reject(); }
         }

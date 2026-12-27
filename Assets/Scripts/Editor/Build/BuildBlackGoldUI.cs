@@ -1,4 +1,6 @@
 using OperationBlacktide.Client.Features.Lobby;
+using OperationBlacktide.EditorTools;
+using OperationBlacktide.Shared.Battle;
 using System;
 using System.IO;
 using System.Linq;
@@ -16,12 +18,12 @@ namespace OperationBlacktide.Client.Editor
     public static class BuildBlackGoldUI
     {
         public const string MaterialPath = "Assets/Resources/UI/Theme/BlackGoldGlass.mat";
-        [MenuItem("OperationBlacktide/UI/Apply Black Gold Design")]
+        [MenuItem("OperationBlacktide/UI/Apply Prism Design")]
         public static void Build()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode before rebuilding UI.");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/UI/Theme/BlackGoldGlass.shader");
-            if (shader == null || ShaderUtil.ShaderHasError(shader)) throw new InvalidOperationException("Black Gold glass shader is missing or invalid.");
+            if (shader == null || ShaderUtil.ShaderHasError(shader)) throw new InvalidOperationException("Prism UI shader is missing or invalid.");
             var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
             if (material == null) { material = new Material(shader); AssetDatabase.CreateAsset(material, MaterialPath); }
             material.shader = shader; EditorUtility.SetDirty(material); AssetDatabase.SaveAssets();
@@ -41,14 +43,17 @@ namespace OperationBlacktide.Client.Editor
             foreach (var guid in AssetDatabase.FindAssets("t:UniversalRendererData", new[] { "Assets/Settings" }))
             {
                 var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(AssetDatabase.GUIDToAssetPath(guid));
-                if (renderer.rendererFeatures.OfType<UIGlassRendererFeature>().Any()) continue;
-                var feature = ScriptableObject.CreateInstance<UIGlassRendererFeature>();
-                feature.name = "Black Gold / Glass backdrop";
-                AssetDatabase.AddObjectToAsset(feature, renderer);
-                renderer.rendererFeatures.Add(feature); renderer.SetDirty(); EditorUtility.SetDirty(renderer);
+                // Keep the serialized feature IDs, skip the backdrop copy for solid color planes.
+                foreach (var feature in renderer.rendererFeatures.OfType<UIGlassRendererFeature>())
+                {
+                    if (!feature.isActive) continue;
+                    feature.SetActive(false);
+                    EditorUtility.SetDirty(feature);
+                    renderer.SetDirty();
+                }
             }
             AssetDatabase.SaveAssets();
-            Debug.Log("BLACK_GOLD_BUILD_PASS: all 7 panels, shared controls, glass material and quality renderers upgraded.");
+            Debug.Log("PRISM_UI_BUILD_PASS: shared material and panel styles updated.");
         }
 
         public static void RefineLayout(GameObject root)
@@ -71,13 +76,13 @@ namespace OperationBlacktide.Client.Editor
                 if (card != null)
                 {
                     Plate(card, "GlassPlate", new Vector2(524, 588));
-                    // A faded backing reads as part of the scene instead of a framed form card.
+                    // LoginPanel replaces the fallback rail with a full-bleed illustration on open.
                     card.Find("GlassPlate").GetComponent<UIGlassEffect>().SetKind(UIGlassEffect.Kind.Rail);
                     var title = card.Find("Heading")?.GetComponent<Text>();
                     if (title != null) { title.text = "登录"; title.fontSize = 32; }
                 }
                 var art = root.transform.Find("TacticalBackground")?.GetComponent<Image>();
-                if (art != null) art.color = new Color(.74f, .72f, .68f, 1);
+                if (art != null) art.color = Color.white;
                 foreach (var t in root.GetComponentsInChildren<Text>(true))
                 {
                     if (t.name == "ChevronTop" || t.name == "ChevronBottom") t.gameObject.SetActive(false);
@@ -236,7 +241,7 @@ namespace OperationBlacktide.Client.Editor
             var preview = Child(play, "MapPreview");
             Layout(preview, new Vector2(.5f, .5f), new Vector2(0, 38), new Vector2(396, 124));
             var art = preview.GetComponent<RawImage>(); if (art == null) art = preview.gameObject.AddComponent<RawImage>();
-            art.texture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/UI/Art/Demolition/DustIIOverview.png");
+            art.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(BuildMapSelectionUI.DefaultPreviewPath);
             art.uvRect = new Rect(0, .17f, 1, .68f); art.color = new Color(.72f, .77f, .77f, .9f); art.raycastTarget = false;
             preview.SetAsFirstSibling();
             var modeShade = Shade(play, "ModeShade", new Color(0, 0, 0, .08f), new Color(0, 0, 0, .84f), true);
@@ -249,6 +254,8 @@ namespace OperationBlacktide.Client.Editor
                 Tab(button);
             }
             Layout(root.Find("ModePicker/Menu/Title"), new Vector2(.5f, .5f), new Vector2(0, 88), new Vector2(350, 28));
+
+            OperationBlacktide.EditorTools.BuildMapSelectionUI.Ensure(root);
 
             // Equipment stays in two narrow edge columns; lists carry the structure, not nested cards.
             var backdrop = Child(root, "EquipmentBackdrop"); Stretch(backdrop); backdrop.SetAsFirstSibling();
@@ -320,7 +327,7 @@ namespace OperationBlacktide.Client.Editor
         {
             Remove(root, "SafeArea/Controls", "SafeArea/Location/Mode", "SafeArea/Session/Mode",
                 "SafeArea/Vitals/HealthLabel", "SafeArea/Vitals/ArmorLabel");
-            SetText(root, "SafeArea/Location/Map", "DUST II", 24, 0);
+            SetText(root, "SafeArea/Location/Map", MapCatalog.Get(MapCatalog.Default).Name, 24, 0);
             Position(root, "SafeArea/Session/Time", 0);
             var location = root.Find("SafeArea/Location") as RectTransform;
             if (location != null) location.sizeDelta = new Vector2(252, 52);

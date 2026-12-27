@@ -1,0 +1,34 @@
+{
+  "modes": [
+    {
+      "version": 1,
+      "configId": 1,
+      "id": "training",
+      "components": [
+        "world",
+        "clock",
+        "respawn",
+        "supply"
+      ],
+      "respawnDelay": 0,
+      "infiniteAmmoReserve": true,
+      "infiniteThrowables": true,
+      "autoRechargeTaser": true
+    },
+    {
+      "version": 1,
+      "configId": 2,
+      "id": "battle",
+      "components": [
+        "world",
+        "clock",
+        "respawn",
+        "supply"
+      ],
+      "respawnDelay": 3,
+      "infiniteAmmoReserve": false,
+      "infiniteThrowables": false,
+      "autoRechargeTaser": false
+    }
+  ]
+}

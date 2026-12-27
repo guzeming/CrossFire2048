@@ -1,5 +1,7 @@
 using OperationBlacktide.Client.Gameplay.Cameras;
 using OperationBlacktide.Client.Gameplay.Combat;
+using OperationBlacktide.Shared.Battle;
+using OperationBlacktide.Simulation;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -23,6 +25,8 @@ namespace OperationBlacktide.Client.Gameplay.Vision
         private const int Samples = 720;
         private readonly float[] distances = new float[Samples];
         private readonly List<HiddenRenderer> hidden = new List<HiddenRenderer>();
+        private readonly Dictionary<Transform, (BattleTeam Team, Renderer[] Surfaces)> networkActors =
+            new Dictionary<Transform, (BattleTeam, Renderer[])>();
         private RaycastHit[] hits = new RaycastHit[16];
         private Transform observer;
         private Camera viewCamera;
@@ -32,7 +36,8 @@ namespace OperationBlacktide.Client.Gameplay.Vision
         private float nextSample;
         private Vector3 sampledOrigin;
         private float sampledRange;
-        public bool HasObserver => isActiveAndEnabled && observer != null;
+        // First person skips the overhead sight mask, but still needs grass concealment.
+        public bool HasObserver => isActiveAndEnabled && observer != null && (followCamera == null || !followCamera.IsFirstPerson);
         public Vector3 EyePosition => observer.position + Vector3.up * eyeHeight;
         public float ViewDistance => Mathf.Lerp(viewDistance, scopedDistance, followCamera != null ? followCamera.ScopeBlend : 0);
         public float FieldOfView => fieldOfView;
@@ -52,6 +57,21 @@ namespace OperationBlacktide.Client.Gameplay.Vision
             followCamera = GetComponent<TopDownCameraController>();
             weapon = character != null ? character.GetComponent<WeaponController>() : null;
             nextSample = float.NegativeInfinity;
+        }
+
+        // Network pawns have no local Damageable. Refresh after replacing their model,
+        // weapon or carried objective so every attached renderer follows the same rule.
+        public void BindNetworkActor(Transform actor, BattleTeam team) =>
+            networkActors[actor] = (team, actor.GetComponentsInChildren<Renderer>(true));
+
+        public void RemoveNetworkActor(Transform actor) => networkActors.Remove(actor);
+
+        public bool ConcealedByGrass(Transform target)
+        {
+            if (target == null || observer == null || target == observer) return false;
+            if (networkActors.TryGetValue(target, out var actor) && networkActors.TryGetValue(observer, out var viewer)
+                && viewer.Team == actor.Team) return false;
+            return GrassCover.Conceals(observer.position, target.position);
         }
 
         private void OnEnable()
@@ -100,12 +120,19 @@ namespace OperationBlacktide.Client.Gameplay.Vision
         /// <summary>Also supports network characters without a local Damageable component.</summary>
         public bool CanSeeCharacter(Vector3 position, Transform target = null)
         {
+            if (target != null ? ConcealedByGrass(target) : observer != null && GrassCover.Conceals(observer.position, position))
+                return false;
             // A head visible above low cover reveals the target; full-height walls hide all samples.
             return CanSeePoint(position + Vector3.up * 1.6f, target) ||
                 CanSeePoint(position + Vector3.up, target) || CanSeePoint(position + Vector3.up * .45f, target);
         }
 
-        private float ObstructionDistance(Vector3 origin, Vector3 direction, float length, Transform target = null)
+        // Only the visible aiming guide skips concealed characters. Bullet and melee
+        // traces still use their original colliders, so blind fire can hit.
+        public float AimGuideDistance(Vector3 origin, Vector3 direction, float length) =>
+            ObstructionDistance(origin, direction, length, guide: true);
+
+        private float ObstructionDistance(Vector3 origin, Vector3 direction, float length, Transform target = null, bool guide = false)
         {
             int count;
             do
@@ -120,8 +147,10 @@ namespace OperationBlacktide.Client.Gameplay.Vision
             {
                 var hit = hits[i];
                 if (hit.distance >= nearest || hit.collider.transform.IsChildOf(observer) ||
-                    (target != null && hit.collider.transform.IsChildOf(target)) ||
-                    hit.collider.GetComponentInParent<Damageable>() != null) continue;
+                    (target != null && hit.collider.transform.IsChildOf(target))) continue;
+                var body = hit.collider.GetComponentInParent<Damageable>();
+                if (body != null && (!guide || ConcealedByGrass(body.transform))) continue;
+                if (hit.collider is CharacterController && ConcealedByGrass(hit.collider.transform)) continue;
                 nearest = hit.distance;
             }
             return nearest;
@@ -171,17 +200,24 @@ namespace OperationBlacktide.Client.Gameplay.Vision
         private void BeginCameraRendering(ScriptableRenderContext context, Camera camera)
         {
             RestoreTargets();
-            if (camera != viewCamera || !HasObserver) return;
+            if (camera != viewCamera || observer == null) return;
+            foreach (var actor in networkActors)
+                if (ConcealedByGrass(actor.Key)) Hide(actor.Value.Surfaces);
             // Registration makes freshly spawned targets obey sight on their first rendered frame.
             foreach (var target in Damageable.ActiveTargets)
             {
                 if (target == null || target.transform.IsChildOf(observer) || target.gameObject.scene != observer.gameObject.scene || CanSeeTarget(target)) continue;
-                foreach (var renderer in target.Surfaces)
-                {
-                    if (renderer == null) continue;
-                    hidden.Add(new HiddenRenderer { Renderer = renderer, Previous = renderer.forceRenderingOff });
-                    renderer.forceRenderingOff = true;
-                }
+                Hide(target.Surfaces);
+            }
+        }
+
+        private void Hide(Renderer[] surfaces)
+        {
+            foreach (var renderer in surfaces)
+            {
+                if (renderer == null) continue;
+                hidden.Add(new HiddenRenderer { Renderer = renderer, Previous = renderer.forceRenderingOff });
+                renderer.forceRenderingOff = true;
             }
         }
 

@@ -7,33 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: ctm_fbi_v2_body_varianta
-    second: {fileID: 2100000, guid: c919e744d00abf54ea0665ef40789187, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_fbi_v2_hat_glasses_radio_varianta
-    second: {fileID: 2100000, guid: 1c7d41caf90177d46b727d9798163fbb, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_fbi_v2_head
-    second: {fileID: 2100000, guid: 24f40273f70d68b4891060bd1313a1ad, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_fbi_v2_lower_body_variantb
-    second: {fileID: 2100000, guid: 38f11e412fa31da42952fae2b8987211, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: glove_hardknuckle_black
-    second: {fileID: 2100000, guid: 544e27cd5fedda7498ede3f74f9610c8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: w_eq_defuser
-    second: {fileID: 2100000, guid: 7c1a867dab8d8ba44ab7eff9d5437ff5, type: 2}
+      name: A2_Palette
+    second: {fileID: 2100000, guid: 31d3e8677fd26bc49ad5c7f4b952af5a, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
@@ -102,7 +77,7 @@ ModelImporter:
   tangentSpace:
     normalSmoothAngle: 60
     normalImportMode: 0
-    tangentImportMode: 3
+    tangentImportMode: 2
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1

@@ -31,17 +31,20 @@
                     <Paragraph><Bold>3. 多人测试</Bold><LineBreak/>
                         点击“再开一个客户端”，并使用不同账号登录。已有服务器运行时，也可以直接点击“启动游戏”。
                     </Paragraph>
+                    <Paragraph Style="{StaticResource Heading}">网页数据配置</Paragraph>
+                    <Paragraph>在“游戏与服务”页的“数据配置”区域点击“打开网页配置”，自动编译并启动本机配置工作台，然后打开浏览器；已运行时直接复用。也可在“构建与检查”中搜索“网页数据配置”。</Paragraph>
+                    <Paragraph>配置地址为 http://127.0.0.1:8094，可编辑武器数值和玩法规则。保存后导出游戏配置，重新进入玩法后生效。关闭浏览器或启动面板不会停止配置服务；使用“停止配置服务”结束面板启动的进程。运行日志在 Logs/GameConfigEditor。</Paragraph>
                     <Paragraph Style="{StaticResource Heading}">查看服务器日志</Paragraph>
                     <Paragraph>点击“打开服务器实时日志”，可以查看玩家操作、战斗事件和异常输入。日志文件保存在项目的 Logs/Server 目录。</Paragraph>
-                    <Paragraph>面板底部显示工具运行输出，完整输出保存在 Logs/Launcher。构建或验证失败时，先查看这里的错误信息。</Paragraph>
-                    <Paragraph Style="{StaticResource Heading}">构建、验证与路径</Paragraph>
-                    <Paragraph><Bold>构建与验证：</Bold>搜索并选择工具，再点击“运行所选工具”。任务依次执行，结果显示在下方输出区。构建客户端前请关闭游戏；构建服务端前请停止服务器。</Paragraph>
-                    <Paragraph>执行时会显示任务名称、阶段和已运行时间。每项验证使用独立工程，首次运行都可能花费数分钟导入资源。所有 Unity 验证与游戏构建都会实时显示阶段、重要日志和完整日志路径；也可点击“取消任务”停止本次工具及其子进程。</Paragraph>
-                    <Paragraph><Bold>路径与目录：</Bold>可选择 Unity.exe，或打开项目、构建产物、日志和验证结果目录。首次会按工程版本自动查找 Unity。</Paragraph>
+                    <Paragraph>面板底部显示工具运行输出，完整输出保存在 Logs/Launcher。构建或检查失败时，先查看这里的错误信息。</Paragraph>
+                    <Paragraph Style="{StaticResource Heading}">构建、检查与路径</Paragraph>
+                    <Paragraph><Bold>构建与检查：</Bold>搜索并选择工具，再点击“运行所选工具”。任务依次执行，结果显示在下方输出区。构建客户端前请关闭游戏；构建服务端前请停止服务器。</Paragraph>
+                    <Paragraph>执行时会显示任务名称、阶段和已运行时间。Unity 构建和程序集检查使用独立工程，首次导入可能需要数分钟。运行时会显示阶段、重要日志和完整日志路径；也可点击“取消任务”停止本次工具及其子进程。</Paragraph>
+                    <Paragraph><Bold>路径与目录：</Bold>可选择 Unity.exe，或打开项目、构建产物、日志和构建工作目录。首次会按工程版本自动查找 Unity。</Paragraph>
                     <Paragraph><Bold>环境要求：</Bold>需要 .NET 8 SDK 和项目对应版本的 Unity。Dedicated Server 构建还需要安装对应的 Unity 服务端构建模块。</Paragraph>
                     <Paragraph Style="{StaticResource Heading}">常见问题</Paragraph>
                     <Paragraph><Bold>显示“端口已占用”</Bold><LineBreak/>
-                        本地账号服使用 TCP 7777，战斗服使用 UDP 7778。请先关闭之前用其他方式启动的服务，再通过面板开服。面板只管理已记录且身份匹配的服务器进程。
+                        本地账号服使用 TCP 7777。战斗服默认地图为琥珀集市，使用 UDP 7778。测试靶场使用 UDP 7779。请先关闭之前用其他方式启动的服务，再通过面板开服。面板只管理已记录且身份匹配的服务器进程。
                     </Paragraph>
                     <Paragraph><Bold>关闭面板后，服务器是否继续运行？</Bold><LineBreak/>
                         游戏和服务器会继续运行。需要关服时点击“停止服务器”。工具任务执行期间关闭窗口会先最小化，任务完成后可正常退出。

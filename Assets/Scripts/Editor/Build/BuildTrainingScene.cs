@@ -1,3 +1,4 @@
+using OperationBlacktide.Shared.Battle;
 using OperationBlacktide.Client.Gameplay.Cameras;
 using OperationBlacktide.Client.Gameplay.Characters;
 using System;
@@ -14,16 +15,18 @@ using Object = UnityEngine.Object;
 
 namespace OperationBlacktide.Client.Editor
 {
-    /// <summary>Rebuilds the training player, UI prefabs and Dust II scene wiring.</summary>
+    /// <summary>Rebuilds the training player, UI prefabs and selected map scene wiring.</summary>
     public static class BuildTrainingScene
     {
         private static readonly Color Ink = new Color32(17, 25, 31, 245);
         private static readonly Color Accent = BlackGoldTheme.Gold;
         private static Font font;
 
-        [MenuItem("OperationBlacktide/Training/Build Dust II Training")]
-        public static void Build()
+        [MenuItem("OperationBlacktide/Training/Build Amber Souk Training")]
+        public static void Build() => BuildMap(MapCatalog.Default);
+        public static void BuildMap(string mapId)
         {
+            var definition = MapCatalog.Get(mapId);
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Stop Play Mode before building the training scene.");
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -40,11 +43,11 @@ namespace OperationBlacktide.Client.Editor
             var player = PrefabUtility.SaveAsPrefabAsset(playerObject, "Assets/Resources/Training/TrainingPlayer.prefab");
             Object.DestroyImmediate(playerObject);
 
-            var scene = EditorSceneManager.OpenScene(GameSceneFlow.TrainingScenePath);
+            var scene = EditorSceneManager.OpenScene(definition.TrainingScene);
             var previous = Object.FindObjectOfType<TrainingSceneController>();
             if (previous != null) Object.DestroyImmediate(previous.gameObject);
             Camera camera = Camera.main;
-            if (camera == null) throw new InvalidOperationException("Dust II camera is missing.");
+            if (camera == null) throw new InvalidOperationException(definition.Name + " camera is missing.");
             var viewer = camera.GetComponent<DustIIViewer>();
             if (viewer != null) Object.DestroyImmediate(viewer);
             camera.name = "Training Camera";
@@ -57,7 +60,7 @@ namespace OperationBlacktide.Client.Editor
             var spawn = new GameObject("Player Spawn").transform;
             spawn.SetParent(root.transform, false);
             Physics.SyncTransforms();
-            if (!Physics.Raycast(new Vector3(-10, 5, 0), Vector3.down, out var ground, 15,
+            if (!Physics.Raycast(OperationBlacktide.EditorTools.BuildDemolitionMap.ArenaSpawns(definition.Id)[0] + Vector3.up * 2, Vector3.down, out var ground, 15,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || ground.normal.y < .85f)
                 throw new InvalidOperationException("Training spawn has no walkable ground.");
             spawn.position = ground.point + Vector3.up * .08f;
@@ -69,8 +72,18 @@ namespace OperationBlacktide.Client.Editor
             settings.FindProperty("spawnPoint").objectReferenceValue = spawn;
             settings.FindProperty("followCamera").objectReferenceValue = follow;
             settings.ApplyModifiedPropertiesWithoutUndo();
+            if (mapId == MapCatalog.FiringRange)
+            {
+                var targets = GameObject.Find("FiringRange/Targets");
+                if (targets == null || targets.transform.childCount != 5)
+                    throw new InvalidOperationException("Firing range must contain five authored targets.");
+                foreach (Transform target in targets.transform)
+                    if (target.GetComponent<TrainingTarget>() == null) target.gameObject.AddComponent<TrainingTarget>();
+            }
             follow.Follow(spawn);
             EditorSceneManager.SaveScene(scene);
+            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            if (!scenes.Exists(s => s.path == definition.TrainingScene)) { scenes.Add(new EditorBuildSettingsScene(definition.TrainingScene, true)); EditorBuildSettings.scenes = scenes.ToArray(); }
             AssetDatabase.SaveAssets();
             Debug.Log("TRAINING_BUILD_PASS spawn=" + spawn.position.ToString("F3"));
         }

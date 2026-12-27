@@ -52,6 +52,7 @@ namespace OperationBlacktide.Client.Gameplay.Combat
             var info = OperationBlacktide.Simulation.GameConfig.FindWeapon(id);
             if (definition != null && info != null)
             {
+                definition.configId = info.configId;
                 definition.cycleTime = info.cycleTime; definition.range = info.range; definition.damage = info.damage;
                 definition.rangeModifier = info.rangeModifier; definition.automatic = info.automatic; definition.silenced = info.silenced;
                 definition.magazineSize = info.magazineSize; definition.reserveAmmo = info.reserveAmmo; definition.reloadDuration = info.reloadDuration;

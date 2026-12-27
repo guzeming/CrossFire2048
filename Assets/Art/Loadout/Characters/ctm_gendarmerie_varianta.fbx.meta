@@ -7,33 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: ctm_gendarmerie_medic_head
-    second: {fileID: 2100000, guid: 803282e9d668f0b4da89c7911f6b6a40, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_gendarmerie_medic_pant
-    second: {fileID: 2100000, guid: 7f0bd2a3ba6074f40a8932fb9748a700, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_gendarmerie_medic_upperbody
-    second: {fileID: 2100000, guid: 3ec61f5cad3bbf842af546a1f48858a8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: ctm_gendarmerie_visor_yellow
-    second: {fileID: 2100000, guid: b9605d6e1f0b2704f915893b1ff792a2, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: glove_hardknuckle_black
-    second: {fileID: 2100000, guid: 1309cc5db23c619488339b208291d2f9, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: w_eq_defuser
-    second: {fileID: 2100000, guid: 8216678fbb335f34ba94892c984fa01b, type: 2}
+      name: A8_Palette
+    second: {fileID: 2100000, guid: bdfbf5ba8d0cb1c4d8d34971b4136db6, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
@@ -102,7 +77,7 @@ ModelImporter:
   tangentSpace:
     normalSmoothAngle: 60
     normalImportMode: 0
-    tangentImportMode: 3
+    tangentImportMode: 2
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1

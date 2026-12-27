@@ -11,6 +11,7 @@ namespace OperationBlacktide.Shared.Modes.Demolition
     [Serializable] public sealed class DemolitionRequest
     {
         public int RequestId;
+        public string[] MapIds;
         public LobbyAction Action;
         public string Code = "", Password = "", Name = "", Target = "";
         public bool AllowAI, IsPrivate, Ready, ChangePassword;
@@ -26,6 +27,7 @@ namespace OperationBlacktide.Shared.Modes.Demolition
     {
         public string Code = "", Name = "", HostId = "";
         public bool IsPrivate, HasPassword, AllowAI, Started;
+        public string[] MapIds = { Battle.MapCatalog.Default };
         public float StartsIn = -1;
         public LobbyMember[] Members = Array.Empty<LobbyMember>();
     }
@@ -36,6 +38,7 @@ namespace OperationBlacktide.Shared.Modes.Demolition
         public string Message = "", PartyCode = "", LeaderId = "";
         public LobbyPhase Phase;
         public bool AllowAI;
+        public string[] MapIds = { Battle.MapCatalog.Default };
         public float WaitSeconds;
         public float ConfirmSeconds;
         public bool Confirmed;
@@ -52,6 +55,7 @@ namespace OperationBlacktide.Shared.Modes.Demolition
     }
     [Serializable] public sealed class MatchAssignment
     {
+        public string MapId = Battle.MapCatalog.Default;
         public string MatchId = "", Host = "127.0.0.1", Ticket = "";
         public int Port;
         public bool HasAI;
@@ -60,6 +64,7 @@ namespace OperationBlacktide.Shared.Modes.Demolition
     // Server-only manifest, never sent to clients. A separate process owns each match/world.
     [Serializable] public sealed class DemolitionManifest
     {
+        public string MapId = Battle.MapCatalog.Default;
         public string MatchId = "", KeyFile = "", ReadyFile = "", ResultFile = "";
         public int Port;
         public MatchSeat[] Seats = Array.Empty<MatchSeat>();

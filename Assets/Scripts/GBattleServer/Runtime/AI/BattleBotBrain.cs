@@ -16,9 +16,15 @@ namespace OperationBlacktide.BattleServer
         private sealed class Environment : IBotEnvironment
         {
             private readonly NavMeshPath path = new NavMeshPath();
-            public bool IsOccluded(WorldVector origin, WorldVector direction, float distance) =>
-                Physics.Raycast(ToUnity(origin), ToUnity(direction), distance,
-                    Physics.DefaultRaycastLayers & ~(1 << CharacterSimulation.PawnLayer), QueryTriggerInteraction.Ignore);
+            public bool IsOccluded(WorldVector origin, WorldVector direction, float distance)
+            {
+                Vector3 eye = ToUnity(origin), ray = ToUnity(direction);
+                // BotPerceptionComponent raises both ends of the feet-to-feet ray by 1.25 m.
+                Vector3 observer = eye - Vector3.up * 1.25f;
+                return GrassCover.Conceals(observer, observer + ray * distance) ||
+                    Physics.Raycast(eye, ray, distance, Physics.DefaultRaycastLayers & ~(1 << CharacterSimulation.PawnLayer),
+                        QueryTriggerInteraction.Ignore);
+            }
             public WorldVector[] FindPath(WorldVector start, WorldVector goal)
             {
                 if (NavMesh.SamplePosition(ToUnity(start), out var from, 1, NavMesh.AllAreas) &&
@@ -37,7 +43,21 @@ namespace OperationBlacktide.BattleServer
         { controller = new AIController(id, patrolPoints.Select(ToCore).ToArray(), new Environment()); }
         public void Reset(Vector3 position, int tick) => controller.Decision.Reset(ToCore(position), tick);
         public BattleInput Think(BattleState self, IReadOnlyList<BattleState> actors, int tick,
-            bool allowPursuit = true, int magazineCapacity = BattleProtocol.Capacity) => controller.Decision.Think(self, actors, tick, allowPursuit, magazineCapacity);
+            bool allowPursuit = true, int magazineCapacity = BattleProtocol.Capacity)
+        {
+            var command = controller.Decision.Think(self, actors, tick, allowPursuit, magazineCapacity);
+            // Sensing runs every six ticks. Stop a burst if the target entered grass between samples.
+            if (!command.Has(InputButtons.Fire)) return command;
+            for (int i = 0; i < actors.Count; i++)
+            {
+                var target = actors[i];
+                if (target.Id != TargetId) continue;
+                if (GrassCover.Conceals(CharacterSimulation.Position(self), CharacterSimulation.Position(target)))
+                    command.Buttons &= ~InputButtons.Fire;
+                break;
+            }
+            return command;
+        }
         public static bool CanSee(BattleState observer, Vector3 feet) => new BotPerceptionComponent(new Environment()).CanSee(observer, ToCore(feet));
         public void Dispose() => controller.Dispose();
         private static WorldVector ToCore(Vector3 value) => new WorldVector(value.x, value.y, value.z);

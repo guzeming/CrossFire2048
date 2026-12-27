@@ -48,10 +48,9 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
         public bool InputEnabled { get; set; } = true;
         [SerializeField, Min(0)] private float firstPersonSensitivity = 2f;
         private float firstPersonPitch;
-        private Vector2 firstPersonRecoil;
-        private float recoilRecoveryDelay;
-        private int recoilShots;
-        public Vector2 FirstPersonRecoil => firstPersonRecoil;
+        private readonly WeaponRecoil recoil = new WeaponRecoil();
+        public Vector2 AimRecoil => recoil.Offset;
+        public Vector2 FirstPersonRecoil => IsFirstPerson ? AimRecoil : Vector2.zero;
         private FirstPersonView firstPersonView;
         public bool IsFirstPerson { get; private set; }
         public CursorLockMode GameplayCursorLock => IsFirstPerson ? CursorLockMode.Locked : CursorLockMode.Confined;
@@ -61,10 +60,9 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
             if (active == IsFirstPerson || target == null || character == null) return;
             EndAimingView(); IsOrbiting = false; ScopeBlend = 0;
             IsFirstPerson = active;
-            ResetFirstPersonRecoil(character);
+            ResetWeaponRecoil(character);
             character.ResetViewAim();
             if (cutaway != null) cutaway.enabled = !active && isActiveAndEnabled;
-            if (vision != null) vision.enabled = !active && isActiveAndEnabled;
             if (active)
             {
                 firstPersonPitch = 0;
@@ -93,8 +91,8 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
             var capsule = character.GetComponent<CharacterController>();
             float eye = capsule != null ? capsule.center.y + capsule.height * .5f - .12f : 1.6f;
             transform.SetPositionAndRotation(target.position + Vector3.up * eye,
-                Quaternion.Euler(Mathf.Clamp(firstPersonPitch - firstPersonRecoil.x, -85, 85),
-                    TargetHorizontalYaw() + firstPersonRecoil.y, 0));
+                Quaternion.Euler(Mathf.Clamp(firstPersonPitch - AimRecoil.x, -85, 85),
+                    TargetHorizontalYaw() + AimRecoil.y, 0));
             ScopeBlend = scoped ? 1 : 0;
             viewCamera.fieldOfView = scoped ? 26 : 74;
             firstPersonView?.SetScoped(scoped);
@@ -103,34 +101,33 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
 
         // Called after a real shot (or a server-confirmed shot), never on a trigger attempt.
         // Keep the punch separate from mouse input so it recovers without moving the body pitch.
-        public void ApplyFirstPersonRecoil(CharacterMotor source, WeaponDefinition definition)
+        public void ApplyWeaponRecoil(CharacterMotor source, WeaponDefinition definition)
         {
-            if (!IsFirstPerson || source == null || source != character || !InputEnabled || !source.InputEnabled ||
+            if (source == null || source != character || !InputEnabled || !source.InputEnabled ||
                 definition == null || definition.IsMelee || definition.IsTaser) return;
-            float kick = definition.IsSniper ? 2.4f : definition.pelletCount > 1 ? 2.2f :
-                definition.IsPistol ? 1.3f : definition.id.StartsWith("weapon_smg_") ? .65f : 1.05f;
-            if (definition.silenced) kick *= .85f;
-            firstPersonRecoil.x = Mathf.Min(12, firstPersonRecoil.x + kick);
-            firstPersonRecoil.y = Mathf.Clamp(firstPersonRecoil.y + Mathf.Sin(++recoilShots * 1.7f) * kick * .22f, -3, 3);
-            recoilRecoveryDelay = Mathf.Max(.12f, definition.cycleTime * 1.2f);
-            PositionFirstPerson(ScopeBlend > .5f);
+            recoil.Kick(definition);
+            if (IsFirstPerson) PositionFirstPerson(ScopeBlend > .5f);
         }
 
-        public void ResetFirstPersonRecoil(CharacterMotor source)
+        public void ResetWeaponRecoil(CharacterMotor source)
         {
             if (source != character) return;
-            firstPersonRecoil = Vector2.zero; recoilRecoveryDelay = 0; recoilShots = 0;
+            recoil.Reset();
             if (IsFirstPerson && target != null) PositionFirstPerson(ScopeBlend > .5f);
         }
 
-        private void RecoverFirstPersonRecoil(float deltaTime)
+        public Vector3 ApplyAimRecoil(CharacterMotor source, Vector3 point)
         {
-            float step = Mathf.Max(0, deltaTime);
-            float recovery = Mathf.Max(0, step - recoilRecoveryDelay);
-            recoilRecoveryDelay = Mathf.Max(0, recoilRecoveryDelay - step);
-            firstPersonRecoil *= Mathf.Exp(-8 * recovery);
-            if (firstPersonRecoil.sqrMagnitude < .000001f)
-            { firstPersonRecoil = Vector2.zero; recoilShots = 0; }
+            // FPS already traces through the punched camera. In third person apply the same
+            // angles to weapon aim, leaving the control cursor and orbit camera independent.
+            if (IsFirstPerson || source == null || source != character || AimRecoil == Vector2.zero) return point;
+            Vector3 origin = source.transform.position + Vector3.up * 1.4f;
+            Vector3 direction = point - origin;
+            if (direction.sqrMagnitude < .000001f) return point;
+            Vector3 right = Vector3.Cross(Vector3.up, direction).normalized;
+            if (right.sqrMagnitude < .001f) right = source.transform.right;
+            return origin + Quaternion.AngleAxis(AimRecoil.y, Vector3.up) *
+                (Quaternion.AngleAxis(-AimRecoil.x, right) * direction);
         }
 
         public void Follow(Transform character)
@@ -139,6 +136,7 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
             SetFirstPerson(false);
             EndAimingView();
             target = character;
+            recoil.Reset();
             this.character = character != null ? character.GetComponent<CharacterMotor>() : null;
             weapon = character != null ? character.GetComponent<WeaponController>() : null;
             viewCamera = GetComponent<Camera>();
@@ -161,7 +159,7 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
         private void OnEnable()
         {
             if (cutaway != null) cutaway.enabled = !IsFirstPerson;
-            if (vision != null) vision.enabled = !IsFirstPerson;
+            if (vision != null) vision.enabled = true;
         }
 
         private void OnDisable()
@@ -194,7 +192,7 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
             previousTarget = target.position;
             followedYaw = TargetHorizontalYaw();
             ScopeBlend = 0;
-            if (IsFirstPerson) { firstPersonPitch = 0; ResetFirstPersonRecoil(character); PositionFirstPerson(false); return; }
+            if (IsFirstPerson) { firstPersonPitch = 0; ResetWeaponRecoil(character); PositionFirstPerson(false); return; }
             PositionCamera();
         }
 
@@ -223,7 +221,7 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
             {
                 // A drag interrupted by a menu/focus change requires a fresh middle click.
                 if (!pressed) return;
-                OrbitAimPoint = character != null ? character.AimPoint : target.position + Vector3.up;
+                OrbitAimPoint = character != null ? character.ControlAimPoint : target.position + Vector3.up;
                 IsOrbiting = true;
                 return; // Ignore movement that happened before the press in this frame.
             }
@@ -245,9 +243,9 @@ namespace OperationBlacktide.Client.Gameplay.Cameras
         {
             if (target == null) return;
             allowed &= InputEnabled;
+            recoil.Advance(allowed && character != null && character.InputEnabled ? deltaTime : 0);
             if (IsFirstPerson)
             {
-                RecoverFirstPersonRecoil(allowed && character.InputEnabled ? deltaTime : 0);
                 PositionFirstPerson(scoped && allowed); return;
             }
             if (allowed) distance = Mathf.Clamp(distance - scroll * 1.2f, minDistance, maxDistance);

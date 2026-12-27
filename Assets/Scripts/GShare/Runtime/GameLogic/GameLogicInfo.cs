@@ -6,6 +6,7 @@ namespace OperationBlacktide.Shared.GameLogic
     [Serializable]
     public sealed class GameLogicInfo
     {
+        public int configId = 1;
         public int version = 1;
         public string id;
         public string[] components = { "world", "clock", "respawn", "supply" };
@@ -14,7 +15,7 @@ namespace OperationBlacktide.Shared.GameLogic
 
         public void Validate()
         {
-            if (version != 1 || string.IsNullOrWhiteSpace(id) || components == null || float.IsNaN(respawnDelay) ||
+            if (configId < 1 || version != 1 || string.IsNullOrWhiteSpace(id) || components == null || float.IsNaN(respawnDelay) ||
                 float.IsInfinity(respawnDelay) || respawnDelay < 0) throw new ArgumentException("Invalid game logic configuration.");
             var found = new HashSet<string>();
             foreach (string component in components)

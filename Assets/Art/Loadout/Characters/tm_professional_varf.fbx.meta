@@ -7,28 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: glove_fullfinger
-    second: {fileID: 2100000, guid: 06f2899649a1f0f45a4044d51275f7f7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: tm_professional_body_varf
-    second: {fileID: 2100000, guid: b1447d7614ff2de48be6f6be72a3de90, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: tm_professional_head_varf
-    second: {fileID: 2100000, guid: 3bdda697f789fc54b888df0975a26903, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: tm_professional_lowerbody_varf
-    second: {fileID: 2100000, guid: 61148e5c9c0d4d4468f9aeab7ab81e64, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: tm_professional_mask_varf
-    second: {fileID: 2100000, guid: 8303ddf949e403e459fc54f63c567669, type: 2}
+      name: A6_Palette
+    second: {fileID: 2100000, guid: 7b3d3d9a21c7c0647853a89165c49a35, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
@@ -97,7 +77,7 @@ ModelImporter:
   tangentSpace:
     normalSmoothAngle: 60
     normalImportMode: 0
-    tangentImportMode: 3
+    tangentImportMode: 2
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1

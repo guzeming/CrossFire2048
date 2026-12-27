@@ -1,0 +1,107 @@
+{
+  "facts": [
+    {
+      "id": "controls.training",
+      "title": "训练场按键",
+      "keywords": "按键 键盘 操作 移动 跑 跳 攻击 换弹 瞄准 视角 第一人称 俯视 P WASD Shift Space R Esc 切枪",
+      "source": "spec/gameplay-guide.md",
+      "text": "训练场操作：WASD / Shift / Space：移动、疾跑、跳跃；鼠标 / 左键 / R：瞄准、攻击、换弹；右键：俯视观察瞄准；支持的狙击武器开镜；中键拖动 / 滚轮：俯视镜头旋转与缩放；P：切换俯视 / 第一人称；1 / 2 / 3 / 4：训练场主武器、副武器、近战、投掷物；重复按键循环；Esc：训练菜单、切换武器、返回大厅"
+    },
+    {
+      "id": "grenades",
+      "title": "训练场投掷物",
+      "keywords": "手雷 闪光 烟雾 燃烧 投掷 取消 灭火",
+      "source": "spec/gameplay-guide.md",
+      "text": "手雷、闪光弹、烟雾弹、燃烧弹和燃烧瓶支持准备、抛出、碰撞及对应效果。按住左键预览弹道，松开投掷，右键取消；烟雾阻挡目标可见性和激光并可灭火，闪光综合朝向、距离和遮挡。"
+    },
+    {
+      "id": "demolition.entry",
+      "title": "爆破组队和房间",
+      "keywords": "爆破 组队 队伍 匹配 房间 邀请 AI 补齐 人机 等待 重连",
+      "source": "spec/gameplay-guide.md",
+      "text": "大厅选择爆破模式后进入部署面板。支持 1–5 人完整组队、队伍号邀请、公开/私密房间、密码、选边准备和房主管理。匹配中显式开启 AI 补齐后等待 30 秒补足十人；自定义房间由房主在满足准备条件后开局。每局使用独立战斗进程，开局固定名单，支持原角色断线重连和对局结束返回队伍或房间。"
+    },
+    {
+      "id": "demolition.rules",
+      "title": "爆破胜负与装备",
+      "keywords": "爆破 死亡 复活 购买 商店 枪 C4 拾取 安装 拆除",
+      "source": "spec/gameplay-guide.md",
+      "text": "每回合一条命，死亡等待下回合；支持 C4 携带、掉落、拾取、安装与拆除，模型、动作和声音跟随服务端状态。购买由服务器检查资金、阶段和阵营。首版商店覆盖 AK-47、M4A1-S、沙漠之鹰、防弹衣、拆弹器，默认手枪为 Glock / USP。"
+    },
+    {
+      "id": "demolition.controls",
+      "title": "爆破操作",
+      "keywords": "爆破 按键 购买 B E Tab V 交互 战绩 观战",
+      "source": "spec/gameplay-guide.md",
+      "text": "AI 由服务器控制，能够购买、按路线进攻/守点、取包、安装和拆除。按 B 购买、E 交互、Tab 看战绩，死亡后 V 切换己方观战。完整规则、构建方式、AI 战术和现阶段边界见 [爆破模式说明](demolition-mode.md)。"
+    },
+    {
+      "id": "battle.mode",
+      "title": "联机测试场",
+      "keywords": "联机测试场 模式 人数 人机 复活",
+      "source": "spec/gameplay-guide.md",
+      "text": "“联机测试场”是另一套练习模式：单房间最多 8 人、单步枪、有限弹药和自动重生，默认可补入七个人机。两种模式的客户端与服务端必须用同一版本源码构建。"
+    },
+    {
+      "id": "loadout",
+      "title": "大厅角色和装备",
+      "keywords": "装备 角色 阵营 CT T 保存 账号 生效",
+      "source": "spec/game-ui-guide.md",
+      "text": "角色与装备按账号保存到本机，两个阵营独立配置。大厅、训练与战斗共用 `EquipmentCatalog`；大厅选择不会绕过联机服务端的装备与购买校验。源目录为 `Assets/Art/Loadout/`，运行时目录为 `Assets/Resources/Loadout/`。"
+    },
+    {
+      "id": "settings",
+      "title": "大厅设置入口",
+      "keywords": "设置 分辨率 全屏 性能 帧率 保存 退出 登录 Esc",
+      "source": "spec/game-ui-guide.md",
+      "text": "大厅右上角设置可切换全屏、分辨率和性能统计，保存后下次启动恢复；未保存退出时有处理提示。大厅 Esc 打开设置、返回登录或退出游戏的菜单。"
+    },
+    {
+      "id": "menu",
+      "title": "大厅导航",
+      "keywords": "大厅 菜单 选角 装备 生涯 训练 进入 模式",
+      "source": "LobbyPanel.cs / LobbyLoadoutView.cs",
+      "text": "大厅顶部有大厅、选角、装备、生涯。选角页可切换CT/T并选择角色；装备页可预览武器，点击装备才保存，预览不等于已装备。大厅通过模式选择器选训练场即进入训练；选爆破模式后点击进入游戏打开部署面板；联机测试场也是独立入口。大厅展示武器不等于爆破对局中已经买到该武器。"
+    },
+    {
+      "id": "menu.training",
+      "title": "进入训练场",
+      "keywords": "训练场 进入 怎么 如何 哪里",
+      "source": "LobbyPanel.OnModeClicked / spec/gameplay-guide.md",
+      "text": "在大厅打开模式选择器，选择训练场即可进入训练场。"
+    },
+    {
+      "id": "menu.demolition",
+      "title": "进入爆破模式",
+      "keywords": "爆破 进入 怎么 如何 哪里",
+      "source": "LobbyPanel.OnEnterGameClicked / spec/gameplay-guide.md",
+      "text": "在大厅选择爆破模式，再点击进入游戏打开部署面板，可组队匹配或加入自定义房间。"
+    },
+    {
+      "id": "demolition.win",
+      "title": "爆破获胜条件",
+      "keywords": "爆破 胜利 获胜 几局 半场 换边 平局 加时",
+      "source": "spec/gameplay-guide.md / spec/demolition-mode.md",
+      "text": "爆破为5对5；每回合一条命。进攻方安装C4并引爆获胜；防守方拆除C4，或在未安装时拖到回合结束获胜。未安装时全灭对方可获胜；已安装后即便进攻方全灭，防守方仍需拆弹。第12回合后换边，先赢13回合获胜，12比12平局；当前没有加时和排位赛季。"
+    },
+    {
+      "id": "assistant.identity",
+      "title": "助手 niko",
+      "keywords": "名字 叫什么 你是谁 niko 助手 自我介绍",
+      "source": "大厅助手设定",
+      "text": "我是 niko，《黑潮行动》的本地大厅助手。你可以和我语音或文字聊天，也可以询问已有游戏资料和当前大厅状态。"
+    },
+    {
+      "id": "lobby.chat",
+      "title": "大厅聊天频道",
+      "keywords": "聊天 世界频道 组队频道 私聊 AI频道 文字聊天 发送",
+      "source": "LobbyChatPanel / ChatRouter",
+      "text": "大厅左下角有聊天入口，按 Enter 打开输入，Enter 发送，Esc 收起。世界聊天面向当前服务器在线玩家；组队聊天只发送给当前真实队伍成员；私聊填写对方完整登录账号名，只支持在线玩家。AI 频道与本机 niko 对话，需要安装并在设置中启用本地助手，文字默认不播语音。聊天只保留本次登录的内存记录，退出登录清空。"
+    }
+  ],
+  "documentHashes": {
+    "spec/gameplay-guide.md": "67d1c2837c4033856d76c5ece8cfcbcc816b7b405c4eae60fe418c5e52091b7a",
+    "spec/game-ui-guide.md": "842c83f9aa8966f6063f6803e6deddba587fb2591eb2e62da4d8255cac04e915",
+    "spec/demolition-mode.md": "fd9a2f26aaaeafa1d6d22b8dba4ef41b7568af93235646b2c74e3145edaeab26"
+  }
+}

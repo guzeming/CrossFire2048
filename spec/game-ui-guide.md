@@ -6,11 +6,28 @@
 
 [大厅概览](#大厅概览) · [账户与登录](#账户登录与场景流程) · [角色与装备](#大厅角色与装备) · [设置与离线助手](#显示设置与离线助手)
 
+## 裂彩特勤
+
+![黑潮行动小队主视觉](../Assets/Resources/UI/Prism/StrikeTeam.png)
+
+*上图为登录与加载使用的原画。下方游戏截图记录旧版界面，可用于查找功能和对照流程。*
+
+| 界面 | 操作 |
+| --- | --- |
+| 登录 | Tab、Shift+Tab 切换焦点。账号框回车进入密码框，密码框回车登录。 |
+| 大厅 | Q / E 切换大厅、选角、装备与生涯。点击立绘进入选角，点击展示武器直达对应槽位。 |
+| 选角 | 切换 CT 或 T 后，点击头像或按 1 至 5 选人。 |
+| 模式与地图 | 勾选地图后点击“完成”或按 Esc 收起。点击“开始游戏”进入所选模式。 |
+| 设置 | 支持撤销修改和 Ctrl+S 保存。开启性能统计后可按 F10 展开详细数据。 |
+| 训练菜单 | 在武器页按 1 至 4 切换分类，装备后保留列表位置，Esc 返回上一级。 |
+
+[角色立绘图集](../Assets/Resources/UI/Prism/Roster.png) · [大厅机库原画](../Assets/Art/Lobby/Hangar/Textures/PrismHangar.png)
+
 ## 大厅概览
 
 ![黑潮行动大厅：实时角色、模式入口与黑金界面](../ReadMeRes/screenshots/lobby.png)
 
-*大厅实际场景，使用验证账号。仓库名为 `CrossFire2048`，游戏产品名为 `Operation Blacktide`。*
+*旧版大厅截图，使用验证账号。当前地图选项见下方的场景流程。*
 
 本文图片来自实际项目的场景、界面与验证输出；测试数据、相机输出和布局预览在图下标注。采集日期、历史来源及原图哈希见 [截图来源](../ReadMeRes/screenshots/README.md)。截图展示对应版本的画面，不表示所有玩法已有同等功能覆盖。
 
@@ -25,14 +42,16 @@
 ```mermaid
 flowchart LR
     Login["SampleScene / LoginPanel"] -->|登录成功| Lobby["LobbyScene / LobbyPanel"]
-    Lobby -->|训练场| Dust["DustII / Training"]
-    Lobby -->|票据与战斗端点| Battle["BattleArena / 联机或爆破"]
-    Dust -->|返回| Lobby
+    Lobby -->|训练场| Training["所选训练场景，默认 AmberSouk"]
+    Lobby -->|票据与战斗端点| Battle["联机或爆破，默认 AmberSoukBattleArena"]
+    Training -->|返回| Lobby
     Battle -->|退出或对局结束| Lobby
     Lobby -->|退出登录或账号连接断开| Login
 ```
 
-应用服务 `GameSceneFlow`、账号连接和 `UIRoot` 跨场景保留；每个场景的 `GameUIEntry` 负责清理旧面板并打开当前入口。未登录直接进入大厅会返回登录页。`BattleServer.unity` 是服务端启动场景，不作为普通客户端入口。
+应用服务 `GameSceneFlow`、账号连接和 `UIRoot` 跨场景保留。未登录直接进入大厅会返回登录页。琥珀集市的训练、联机客户端和专用服务端场景依次为 `Assets/Scenes/AmberSouk.unity`、`Assets/Scenes/AmberSoukBattleArena.unity` 和 `Assets/Scenes/AmberSoukBattleServer.unity`。第三个场景仅供服务端使用。
+
+在大厅右下角打开「选择模式与地图」，可勾选「琥珀集市」「测试-靶场」。至少保留一张。只勾选一张即可固定地图，多选时训练场由客户端随机选择，联机和爆破按服务端下发的地图加载。首次使用默认选中琥珀集市。旧版沙二和小镇选项会自动迁移到琥珀集市，保留已选的其他地图。
 
 客户端默认服务器由 `Assets/Scripts/GClient/Runtime/App/AppConfig.cs` 及对应资源配置，开发默认 `127.0.0.1:7777`。账号服控制台支持 `help`、`status`、`accounts`、`clients`、`sessions` 等命令。场景对象组成、预制体登记和凭据验证见 [开发实现细节](development-guide.md)。
 
